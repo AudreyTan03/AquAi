@@ -1,0 +1,215 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+
+:root {
+  --brand: #16a34a;
+  --brand-strong: #0e7a33;
+  --bg: #f6f9f7;
+  --surface: #ffffff;
+  --text: #0b1720;
+  --muted: #6b7b8a;
+  --ring: 36 95% 37%;
+  --border: #e6eef0;
+  --radius: 16px;
+
+  --shadow-1: 0 8px 24px rgba(2, 8, 23, 0.06);
+  --shadow-2: 0 16px 40px rgba(2, 8, 23, 0.08);
+}
+
+* { box-sizing: border-box; }
+
+.aq-card {
+  font-family: "Inter", system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+  background:
+    radial-gradient(1000px 600px at -10% -20%, rgba(22,163,74,0.08), transparent 50%),
+    radial-gradient(1000px 600px at 110% -30%, rgba(22,163,74,0.08), transparent 50%),
+    var(--surface);
+  color: var(--text);
+  width: 100%;
+  max-width: 560px;
+  padding: 20px 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-1);
+  transition: box-shadow .2s ease, transform .2s ease, border-color .2s ease;
+}
+
+.aq-card:hover {
+  box-shadow: var(--shadow-2);
+  border-color: #dfe8ea;
+}
+
+.aq-card-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px;
+}
+
+.aq-title {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: .2px;
+}
+
+.aq-badge {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #f5f8f6;
+  color: var(--muted);
+}
+
+.aq-badge.ok {
+  color: #14532d;
+  background: linear-gradient(180deg, #e8f6ee, #e2f3ea);
+  border-color: #cfe9d8;
+}
+
+.aq-badge.warn {
+  color: #7f1d1d;
+  background: linear-gradient(180deg, #fdecec, #fde6e6);
+  border-color: #f4caca;
+}
+
+.aq-score-row {
+  display: flex; align-items: center; gap: 16px;
+  margin-top: 14px;
+}
+
+.aq-score {
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.5px;
+  background: linear-gradient(180deg, var(--brand), var(--brand-strong));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.aq-score-sub {
+  display: flex; align-items: center; gap: 10px;
+}
+
+.aq-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.aq-emoji { font-size: 24px; }
+
+.aq-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #e8eff1, transparent);
+  margin: 14px 0 8px;
+}
+
+.aq-metrics {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 520px) {
+  .aq-metrics { grid-template-columns: 1fr 1fr 1fr; }
+}
+
+.aq-metric {
+  background: #ffffffd9;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.aq-metric-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.aq-metric-val {
+  font-weight: 700;
+  color: #0e7a33;
+}
+
+.aq-meter {
+  width: 100%; height: 8px;
+  background: #f0f4f5;
+  border-radius: 999px;
+  overflow: hidden;
+  position: relative;
+  outline: 1px solid #e7eef0;
+}
+
+.aq-meter-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #86efac, #16a34a, #0e7a33);
+  transition: width .4s ease;
+}
+
+.aq-caption {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Skeleton state */
+.aq-skeleton .aq-score-skeleton {
+  width: 120px; height: 46px; border-radius: 8px;
+  background: linear-gradient(90deg, #f3f6f7 25%, #e9eef0 37%, #f3f6f7 63%);
+  background-size: 400% 100%;
+  animation: shimmer 1.4s infinite;
+  margin-top: 12px;
+}
+.aq-skeleton .aq-meter-fill {
+  background: linear-gradient(90deg, #e9eef0, #f3f6f7);
+  animation: shimmer 1.4s infinite;
+}
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Status color variations for whole card */
+.status-healthy {
+  border: 2px solid #16a34a;
+  box-shadow: 0 0 12px rgba(22, 163, 74, 0.2);
+  transition: all 0.3s ease;
+}
+
+.status-unhealthy {
+  border: 2px solid #dc2626;
+  box-shadow: 0 0 12px rgba(220, 38, 38, 0.25);
+  transition: all 0.3s ease;
+}
+
+/* Status badge styles */
+.aq-status-badge {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aq-status-badge.healthy {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.aq-status-badge.unhealthy {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+/* Warning text for unhealthy state */
+.aq-warning-text {
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #991b1b;
+}

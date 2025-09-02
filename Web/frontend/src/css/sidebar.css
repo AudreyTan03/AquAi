@@ -1,0 +1,410 @@
+/* ===== Pro Typeface ===== */
+@import url("https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap");
+
+/* ===== Design tokens ===== */
+:root {
+  --sb-bg: #062a14; /* deep green */
+  --sb-bg-grad: radial-gradient(
+    140% 70% at 0% 0%,
+    #0b3c1e 0%,
+    #062a14 50%,
+    #03160b 100%
+  );
+  --sb-elev: #0a3a1f; /* submenu surface */
+  --sb-border: rgba(255, 255, 255, 0.08);
+  --sb-text: #f3f6f9;
+  --sb-dim: #cbd5e1;
+  --sb-muted: #9aa5b1;
+  --sb-icon: #d9e1e8;
+  --sb-accent: #34d399;
+  --sb-hover: rgba(255, 255, 255, 0.06);
+  --sb-active: rgba(52, 211, 153, 0.14);
+  --radius: 12px;
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+
+  /* widths */
+  --sb-open: 280px;
+  --sb-closed: 80px;
+}
+
+/* ===== Container (fixed; compact) ===== */
+.sidebar {
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, Segoe UI,
+    Roboto;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  background: var(--sb-bg-grad);
+  color: var(--sb-text);
+
+  /* stay visible while scrolling */
+  width: var(--sb-open);
+  z-index: 100;
+
+  display: grid;
+  grid-template-rows: auto 1fr auto; /* header | nav | profile */
+  border-right: 1px solid var(--sb-border);
+  box-shadow: var(--shadow);
+  transition: width 0.25s ease;
+  will-change: width;
+
+  /* allow flyout submenus to overflow */
+  overflow: visible;
+}
+.sidebar.closed {
+  width: var(--sb-closed);
+  overflow: visible;
+}
+
+/* ===== Top (logo + toggle) ===== */
+
+/* Header container stays as-is */
+.top_section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px;
+  min-height: 60px;
+  border-bottom: 1px solid var(--sb-border);
+  backdrop-filter: saturate(120%) blur(6px);
+}
+
+/* Clean, transparent header toggle */
+.logo_toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between; /* places chevron to the right */
+  gap: 10px;
+  padding: 8px 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: none;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+.logo_toggle:hover {
+  background: var(--sb-hover);
+}
+.logo_toggle:focus {
+  outline: none;
+}
+.logo_toggle:focus-visible {
+  outline: 3px solid rgba(52, 211, 153, 0.45);
+  outline-offset: 3px;
+}
+
+/* Keep your existing logo style */
+.logo {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  background: linear-gradient(90deg, #e2fff3, #a7f3d0);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  line-height: 1;
+  display: inline-block;
+}
+
+/* Chevron indicator inside header */
+.collapse-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--sb-dim);
+  transition: transform 0.2s ease, color 0.15s ease;
+}
+.logo_toggle:hover .collapse-icon {
+  color: var(--sb-text);
+}
+.collapse-icon.flip {
+  transform: rotate(180deg);
+}
+
+.bars {
+  font-size: 16px;
+  cursor: pointer;
+  padding: 6px 8px;
+  border-radius: 10px;
+  color: var(--sb-muted);
+  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+.bars:hover {
+  background: var(--sb-hover);
+  color: var(--sb-text);
+  transform: translateY(-1px);
+}
+
+/* ===== Nav list (scrolls; fills middle area) ===== */
+.sidebar > ul,
+.nav_list {
+  list-style: none;
+  margin: 0;
+  padding: 8px 6px 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.sidebar > ul::-webkit-scrollbar {
+  width: 8px;
+}
+.sidebar > ul::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+}
+
+/* ===== Items ===== */
+.nav_item {
+  padding: 0 10px;
+  position: relative;
+}
+.nav_item:hover {
+  background: transparent;
+}
+
+.nav-item-content {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--sb-text);
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  transition: background 0.16s ease, color 0.16s ease;
+  outline: none;
+  min-height: 44px; /* comfortable touch target */
+}
+.sidebar.closed .nav-item-content {
+  justify-content: center;
+}
+.nav_item:hover .nav-item-content {
+  background: var(--sb-hover);
+}
+.nav-item-content:focus-visible {
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.35) inset;
+}
+
+/* Optional active */
+.nav_item.active .nav-item-content {
+  background: var(--sb-active);
+}
+.nav_item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--sb-accent);
+}
+
+/* Icons */
+.nav-item-content svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--sb-icon);
+  transition: color 0.16s ease, transform 0.12s ease;
+}
+.nav-item-content:hover svg {
+  color: #eafff5;
+}
+
+/* Labels */
+.link_text {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  color: var(--sb-text);
+}
+
+/* Chevron */
+.dropdown_icon {
+  margin-left: auto;
+  width: 14px;
+  height: 14px;
+  color: var(--sb-muted);
+  transition: transform 0.25s ease, color 0.2s ease;
+}
+.nav_item:hover .dropdown_icon {
+  color: var(--sb-dim);
+}
+.dropdown_icon.open {
+  transform: rotate(180deg);
+}
+
+/* Keep pointer on parents with dropdown (no JS change) */
+.nav_item.has-dropdown .nav-item-content {
+  cursor: pointer;
+}
+
+/* ===== Submenu (functions preserved) ===== */
+.submenu {
+  list-style: none;
+  padding-left: 0;
+  margin: 0;
+  background: linear-gradient(180deg, var(--sb-elev), rgba(0, 0, 0, 0.1));
+  border-radius: 12px;
+  border: 1px solid var(--sb-border);
+  overflow: hidden;
+
+  max-height: 0;
+  opacity: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-top: 0;
+  transition: max-height 0.3s ease, opacity 0.25s ease, padding 0.25s ease,
+    margin 0.25s ease;
+
+  pointer-events: none; /* not clickable when hidden */
+}
+.submenu.show {
+  max-height: 500px;
+  opacity: 1;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  margin-top: 6px;
+  pointer-events: auto;
+}
+
+/* Indented submenu when sidebar is open */
+.sidebar.open .submenu {
+  margin-left: 14px;
+}
+
+/* Flyout submenu when collapsed (support both .closed and .close) */
+.sidebar.closed .submenu,
+.sidebar.close .submenu {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  min-width: 220px;
+  background: var(--sb-elev);
+  z-index: 1000;
+  box-shadow: var(--shadow);
+  border-left: 2px solid var(--sb-accent);
+
+  transform: translateX(6px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+/* Extra: never clip flyouts */
+.sidebar,
+.sidebar > ul,
+.nav_item {
+  overflow: visible;
+}
+
+/* Submenu items */
+.submenu_item {
+  font-size: 13px;
+  padding: 10px 12px;
+  color: var(--sb-dim);
+  border-radius: 10px;
+  margin: 2px 4px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, padding 0.14s ease;
+}
+.submenu_item:hover {
+  background: rgba(52, 211, 153, 0.12);
+  color: var(--sb-text);
+  padding-left: 16px;
+}
+
+/* ===== Tooltip (collapsed) ===== */
+.tooltip {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #0b2a18;
+  color: var(--sb-text);
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 10px;
+  margin-left: 12px;
+  white-space: nowrap;
+  z-index: 100;
+  border: 1px solid var(--sb-border);
+  box-shadow: var(--shadow);
+  display: none;
+}
+.sidebar.closed .nav_item:hover .tooltip {
+  display: block;
+}
+
+/* ===== Profile (pinned; compact) ===== */
+.profile_section {
+  position: sticky !important; /* override absolute in JSX if present */
+  bottom: 0;
+  padding: 14px;
+  border-top: 1px solid var(--sb-border);
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.02));
+}
+.profile_content {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.profile_image {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--sb-border);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+}
+.profile_info {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.profile_name {
+  font-size: 13.5px;
+  font-weight: 700;
+  margin: 0;
+  color: var(--sb-text);
+}
+.profile_title {
+  font-size: 11.5px;
+  margin: 2px 0 0;
+  color: var(--sb-muted);
+}
+
+/* ===== Main content offset & gutter (restores spacing) ===== */
+.main-content {
+  padding-left: 16px; /* subtle gutter next to sidebar */
+  min-height: 100vh;
+  transition: margin-left 0.25s ease;
+}
+.main-content.compact {
+  margin-left: var(--sb-closed); /* when sidebar is collapsed */
+}
+
+/* Optional: larger gutter on wider screens */
+@media (min-width: 640px) {
+  .main-content {
+    padding-left: 20px;
+  }
+}
+@media (min-width: 1024px) {
+  .main-content {
+    padding-left: 28px;
+  }
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 768px) {
+  .sidebar {
+    width: var(--sb-closed);
+  }
+  .sidebar.open {
+    width: var(--sb-open);
+    z-index: 1000;
+  }
+  .sidebar.closed .profile_info {
+    display: none;
+  }
+}

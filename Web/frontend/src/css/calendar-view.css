@@ -1,0 +1,186 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap");
+
+:root{
+  --bg:#f6f8f6;
+  --surface:#ffffff;
+  --text:#0b1720;
+  --muted:#6b7280;
+  --border:#e6e8eb;
+
+  /* green system */
+  --good:#16a34a;     /* normal */
+  --good-weak:#e9f8ee;
+
+  --info:#22c55e;     /* low */
+  --info-weak:#ecfdf3;
+
+  --warn:#eab308;     /* high */
+  --warn-weak:#fffbeb;
+
+  --radius:16px;
+  --shadow:0 10px 30px rgba(2,8,23,.08);
+}
+
+*{ box-sizing:border-box; }
+html, body, #root { height:100%; }
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:"Inter", system-ui, -apple-system, Segoe UI, Roboto, Arial;
+}
+
+/* Layout card */
+.cal-layout{ max-width:1100px; margin:32px auto; padding:0 16px; }
+.card{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden; }
+.card-header{ padding:20px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; border-bottom:1px solid var(--border); }
+.title{ margin:0; font-size:22px; font-weight:700; letter-spacing:-0.01em; }
+.subtitle{ margin:4px 0 0; color:var(--muted); font-size:14px; }
+.legend{ display:flex; align-items:center; gap:14px; color:var(--muted); font-size:13px; white-space:nowrap; }
+.dot{ width:10px; height:10px; border-radius:999px; display:inline-block; margin:0 6px 0 12px; }
+.dot-good{ background:var(--good); } .dot-info{ background:var(--info); } .dot-warn{ background:var(--warn); }
+
+.cal-grid{ display:grid; grid-template-columns: 1.2fr 0.8fr; }
+@media (max-width:980px){ .cal-grid{ grid-template-columns:1fr; } }
+
+.cal-wrap{ padding:16px; border-right:1px solid var(--border); min-height:420px; display:flex; align-items:center; justify-content:center; }
+@media (max-width:980px){ .cal-wrap{ border-right:none; border-bottom:1px solid var(--border); } }
+.loading{ color:var(--muted); font-weight:600; }
+
+/* Right panel */
+.details{ padding:20px; }
+.details-title{ margin:0 0 14px; font-size:18px; font-weight:700; }
+.muted{ color:var(--muted); font-size:14px; }
+
+.notes{ display:flex; flex-direction:column; gap:10px; }
+.note-row{
+  display:flex; align-items:center; justify-content:space-between;
+  background:#fff; border:1px solid var(--border); border-radius:12px; padding:10px 12px;
+}
+.note-label{ color:var(--muted); font-size:13px; }
+.note-value{ font-weight:700; letter-spacing:-0.01em; }
+.note-badge{ padding:6px 10px; border-radius:999px; border:1px solid var(--border); font-size:12px; font-weight:700; }
+
+/* Badges */
+.badge{ background:#fff; border:1px solid var(--border); }
+.badge-good{ background:var(--good-weak); border-color: color-mix(in lab, var(--good) 40%, #fff); }
+.badge-info{ background:var(--info-weak); border-color: color-mix(in lab, var(--info) 40%, #fff); }
+.badge-warn{ background:var(--warn-weak); border-color: color-mix(in lab, var(--warn) 40%, #fff); }
+
+/* react-calendar look */
+.react-calendar{ width:100%; border:none; background:transparent; font-family:inherit; }
+.react-calendar__navigation{ display:flex; gap:8px; padding:6px 6px 16px; }
+.react-calendar__navigation button{
+  background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px 12px;
+  font-weight:600; cursor:pointer; transition: background .15s ease;
+}
+.react-calendar__navigation button:enabled:hover{ background:#f8faf8; }
+.react-calendar__navigation__label{ flex:1; }
+
+.react-calendar__viewContainer{ border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+
+.react-calendar__month-view__weekdays{
+  background:#fbfdfb; color:var(--muted);
+  text-transform:uppercase; font-size:11px; letter-spacing:.06em;
+}
+.react-calendar__month-view__weekdays__weekday{ padding:10px 0; }
+
+.react-calendar__tile{
+  padding:10px 8px 38px;
+  border-right:1px solid var(--border); border-bottom:1px solid var(--border);
+  position:relative; background:#fff; transition: background .15s ease;
+}
+.react-calendar__tile:enabled:hover{ background:#f8fcf8; }
+.react-calendar__tile abbr{
+  position:absolute; top:8px; left:10px;
+  font-weight:600; font-size:12px; color:var(--muted);
+}
+
+/* ========= Dynamic status styling (pure CSS, uses :has) ========= */
+/* Smooth transitions for color/elevation */
+.metric-card,
+.metric-card .metric-value {
+  transition: color .22s ease, box-shadow .22s ease, border-color .22s ease, transform .22s ease;
+}
+
+/* Healthy (green) */
+.metric-card:has(.healthbar-status.healthy) {
+  border-left-color: #16a34a !important;          /* green */
+  box-shadow:
+    0 1px 2px rgba(2,8,23,.05),
+    0 12px 28px rgba(22,163,74,.12);
+}
+.metric-card:has(.healthbar-status.healthy) .metric-value {
+  color: #16a34a !important;
+}
+
+/* High (amber) */
+.metric-card:has(.healthbar-status.high) {
+  border-left-color: #f59e0b !important;          /* amber */
+  box-shadow:
+    0 1px 2px rgba(2,8,23,.05),
+    0 12px 28px rgba(245,158,11,.12);
+}
+.metric-card:has(.healthbar-status.high) .metric-value {
+  color: #f59e0b !important;
+}
+
+/* Low (red) */
+.metric-card:has(.healthbar-status.low) {
+  border-left-color: #ef4444 !important;          /* red */
+  box-shadow:
+    0 1px 2px rgba(2,8,23,.05),
+    0 12px 28px rgba(239,68,68,.14);
+}
+.metric-card:has(.healthbar-status.low) .metric-value {
+  color: #ef4444 !important;
+}
+
+/* Neutral / no data */
+.metric-card:has(.healthbar-status:not(.healthy):not(.low):not(.high)) .metric-value {
+  color: #475569 !important; /* muted slate */
+}
+
+/* Subtle attention pulse only when entering LOW (red) */
+@keyframes metric-attn {
+  0% { transform: translateY(0); }
+  35% { transform: translateY(-2px); }
+  100% { transform: translateY(0); }
+}
+.metric-card:has(.healthbar-status.low) .metric-value {
+  animation: metric-attn .8s ease-out 1;
+}
+
+/* Keep supporting elements readable on white */
+.metric-card:has(.healthbar-status.low) .unit,
+.metric-card:has(.healthbar-status.high) .unit,
+.metric-card:has(.healthbar-status.healthy) .unit {
+  color: #475569 !important;
+}
+
+/* Optional: tint the prediction chip slightly per status */
+.metric-card:has(.healthbar-status.healthy) .prediction {
+  background: #eef7f0; border-color: rgba(22,163,74,.18); color: #0b3b2b;
+}
+.metric-card:has(.healthbar-status.high) .prediction {
+  background: #fff7e6; border-color: rgba(245,158,11,.25); color: #7a3e06;
+}
+.metric-card:has(.healthbar-status.low) .prediction {
+  background: #fff1f1; border-color: rgba(239,68,68,.25); color: #7a1414;
+}
+
+
+/* Subtle semantic tints */
+.tile-good{ background: linear-gradient(180deg,#ffffff 0%, #f7fcf8 100%); }
+.tile-info{ background: linear-gradient(180deg,#ffffff 0%, #f3fcf6 100%); }
+.tile-warn{ background: linear-gradient(180deg,#ffffff 0%, #fffaf0 100%); }
+.tile-selected{ outline:2px solid color-mix(in lab, var(--good) 60%, #fff); z-index:1; }
+
+/* Today ring */
+.react-calendar__tile--now{ box-shadow: inset 0 0 0 2px color-mix(in lab, var(--good) 50%, #fff); }
+
+.calendar-body{
+  display:flex;
+  min-height:100vh;
+  background:#f5f7f6; /* matches your app bg */
+}

@@ -1,0 +1,296 @@
+/* Container wrappers */
+.chart-controls {
+  max-width: 112rem; /* 7xl */
+  margin: 0 auto;
+  padding-left: 2rem;
+  padding-right: 2rem;
+}
+
+.chart-controls-inner {
+  background-color: #fff;
+  border-radius: 0.75rem; /* rounded-xl */
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  border: 1px solid #e5e7eb; /* gray-200 */
+  padding: 1.5rem;
+}
+
+.chart-controls-inner-md {
+  padding: 0rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+@media (min-width: 768px) {
+  .chart-controls-inner-md {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+/* Time range picker */
+.time-range-picker {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.time-range-label {
+  font-weight: 500;
+  color: #374151; /* gray-700 */
+}
+
+.time-range-buttons {
+  display: inline-flex;
+  border-radius: 0.5rem; /* rounded-lg */
+  border: 1px solid #d1d5db; /* gray-300 */
+  background-color: #f9fafb; /* gray-50 */
+  overflow: hidden;
+}
+
+.time-range-buttons button {
+  font-weight: 600;
+  transition: all 0.2s ease;
+  outline: none;
+  border: none;
+  background-color: white;
+  color: black;
+  cursor: pointer;
+  padding: 0.5rem 1.25rem; /* px-5 py-2.5 */
+  user-select: none;
+}
+
+.time-range-buttons button:hover:not(.active) {
+  background-color: #f3f4f6; /* gray-100 */
+}
+
+.time-range-buttons button.active {
+  background-color: #7c3aed; /* purple-600 */
+  color: white;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.time-range-buttons button + button {
+  border-left: 1px solid #d1d5db; /* gray-300 */
+}
+
+/* Mock/Real toggle */
+.mock-toggle {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem; /* space-x-5 */
+}
+
+.mock-toggle button {
+  border-radius: 0.5rem; /* rounded-lg */
+  font-weight: 600;
+  transition: all 0.2s ease;
+  outline: none;
+  border: none;
+  cursor: pointer;
+  padding: 0.5rem 1.25rem; /* px-5 py-2.5 */
+  user-select: none;
+}
+
+.mock-toggle button.mock-active {
+  background-color: #7c3aed; /* purple-600 */
+  color: white;
+  box-shadow: 0 4px 6px rgba(124, 58, 237, 0.5);
+}
+
+.mock-toggle button.mock-inactive {
+  background-color: #e5e7eb; /* gray-200 */
+  color: #1f2937; /* gray-800 */
+}
+
+.mock-toggle button.mock-inactive:hover {
+  background-color: #d1d5db; /* gray-300 */
+}
+
+/* Demo Mode badge */
+.demo-mode {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem; /* text-sm */
+  color: #4b5563; /* gray-600 */
+}
+
+.demo-ping {
+  position: relative;
+  display: flex;
+  height: 0.75rem; /* h-3 */
+  width: 0.75rem; /* w-3 */
+}
+
+.demo-ping .ping-animate {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background-color: #a78bfa; /* purple-400 */
+  opacity: 0.75;
+  animation: ping 1s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.demo-ping .ping-dot {
+  position: relative;
+  border-radius: 9999px;
+  background-color: #7c3aed; /* purple-500 */
+  height: 0.75rem;
+  width: 0.75rem;
+}
+
+@keyframes ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  75%,
+  100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+/* Summary cards */
+.summary-cards {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  margin-bottom: 1.5rem;
+  padding: 0 1.5rem;
+}
+
+@media (min-width: 768px) {
+  .summary-cards {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.summary-card {
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.icon-wrapper {
+  padding: 0.75rem;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-green {
+  background-color: #d1fae5;
+  color: #059669;
+  width: 24px;
+  height: 24px;
+}
+
+.icon-blue {
+  background-color: #bfdbfe;
+  color: #2563eb;
+  width: 24px;
+  height: 24px;
+}
+
+.icon-orange {
+  background-color: #fed7aa;
+  color: #ea580c;
+  width: 24px;
+  height: 24px;
+}
+
+.summary-text h3 {
+  font-size: 0.875rem;
+  color: black;
+  margin: 0;
+  font-weight: 500;
+}
+
+.summary-text p {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 0.25rem 0 0 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  color: black;
+}
+
+.summary-text p span {
+  font-size: 0.75rem;
+  color: black;
+}
+
+/* Chart title (kept) */
+.chart-labels {
+  font-size: 1.125rem; /* text-lg */
+  font-weight: 600;
+  color: black;
+  margin-bottom: 0.5rem;
+}
+
+/* ========= Add-on styles for pro look ========= */
+
+/* Chart Card Shell */
+.chart-card{
+  max-width: 112rem;
+  margin: 1rem auto 0;
+  padding-left: 2rem; padding-right: 2rem;
+}
+.chart-card > .bg{
+  background: linear-gradient(180deg, #ffffff, #fbfdfc);
+  border: 1px solid #edf1ef;
+  border-radius: 16px;
+  box-shadow: 0 10px 28px rgba(2,8,23,.08);
+}
+.chart-card__header{
+  display:flex; align-items:center; justify-content:space-between;
+  gap:12px; padding: 20px 24px 8px;
+}
+.chart-summary{
+  display:flex; gap:14px; flex-wrap:wrap; color:#64748b; font-size:.95rem;
+}
+.chart-card__body{ padding: 0 16px 16px; }
+
+/* Custom Tooltip */
+.chart-tooltip{
+  background:#0b1720; color:#fff; border-radius:12px; padding:10px 12px;
+  box-shadow: 0 14px 30px rgba(2,8,23,.28);
+}
+.chart-tooltip__date{ font-weight:800; opacity:.95; margin-bottom:6px; }
+.chart-tooltip__items{ display:flex; flex-direction:column; gap:6px; }
+.chart-tooltip__row{ display:flex; align-items:center; gap:8px; font-weight:600; }
+.chart-tooltip .dot{ width:8px; height:8px; border-radius:50%; display:inline-block; }
+.chart-tooltip .name{ opacity:.9; }
+.chart-tooltip .value{ margin-left:auto; }
+
+/* Legend pills */
+.pill-legend{ display:flex; gap:10px; padding: 6px 16px 0; flex-wrap:wrap; }
+.pill{
+  display:inline-flex; align-items:center; gap:8px;
+  background:#f8fafb; border:1px solid #edf1ef; border-radius:999px;
+  padding:6px 10px; font-weight:700; color:#0b1720; font-size:.9rem;
+}
+.pill .dot{ width:8px; height:8px; border-radius:50%; display:inline-block; }
+
+/* Loader */
+.chart-loader{
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding: 64px 0; color:#64748b;
+}
+.spinner-lg{
+  width:42px; height:42px; border-radius:50%;
+  border:4px solid #16a34a33; border-top-color:#16a34a; animation: spin .8s linear infinite;
+  margin-bottom:10px;
+}
+@keyframes spin{ to{ transform: rotate(360deg) } }

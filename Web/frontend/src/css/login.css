@@ -1,0 +1,292 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;600&display=swap');
+
+body {
+  font-family: 'Poppins', sans-serif;
+  background-color: #e8f5e9;
+}
+
+body, .login-page {
+  background: url('../images/background.jpg') no-repeat center center;
+  background-size: cover;
+  margin: 0;
+  padding: 0;
+}
+
+.login-page * {
+  box-sizing: border-box;
+}
+
+/* Ensures full height layout and scroll blocking */
+.login-page {
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+}
+
+/* Split screen layout */
+.login-wrapper {
+  display: flex;
+  height: 100vh;
+  width: 100%;
+}
+
+/* Center plant and float it */
+.login-left {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+.plant-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.plant-visual {
+  width: 100%;         
+  max-width: 600px;      
+  animation: floatPlant 3s ease-in-out infinite;
+  transition: transform 0.3s;
+}
+
+/* Floating animation for the plant */
+@keyframes floatPlant {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+}
+
+/* Water drops animation */
+.water-animation {
+  position: absolute;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  background: rgba(66, 165, 245, 0.8);
+  border-radius: 50%;
+  animation: dropWater 1.2s ease-out forwards;
+  z-index: 2;
+}
+
+@keyframes dropWater {
+  0% {
+    transform: translateY(0);
+    opacity: 0.9;
+    width: 0;
+    height: 0;
+  }
+  50% {
+    width: 10px;
+    height: 10px;
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(150px);
+    opacity: 0;
+  }
+}
+
+/* Right-side login box */
+.login-right {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+/* Login card */
+.login-box {
+  background: #ffffff;
+  padding: 40px;
+  border-radius: 20px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+  width: 100%;
+  max-width: 400px;
+  animation: fadeInUp 0.8s ease-out;
+}
+
+/* Subtle box entrance animation */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.login-box h2 {
+  font-size: 28px;
+  font-weight: 600;
+  color: #2e7d32;
+  margin-bottom: 10px;
+}
+
+.login-box p {
+  font-size: 14px;
+  color: #4e6e4e;
+  margin-bottom: 30px;
+}
+
+/* Labels and inputs */
+form label {
+  display: block;
+  margin: 10px 0 5px;
+  font-size: 14px;
+  color: #3e3e3e;
+}
+
+form input {
+  width: 100%;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid #b2dfdb;
+  margin-bottom: 20px;
+  transition: all 0.3s ease;
+}
+
+form input:focus {
+  border-color: #66bb6a;
+  box-shadow: 0 0 0 3px rgba(102, 187, 106, 0.3);
+  outline: none;
+}
+
+/* Login button */
+.login-btn {
+  width: 100%;
+  padding: 12px;
+  background: linear-gradient(to right, #66bb6a, #43a047);
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-weight: 500;
+  cursor: pointer;
+  margin-top: 10px;
+  transition: background 0.3s;
+}
+
+.login-btn:hover {
+  background: linear-gradient(to right, #57a958, #388e3c);
+}
+
+/* Divider line */
+.divider {
+  text-align: center;
+  margin: 20px 0;
+  position: relative;
+}
+
+.divider span {
+  background: #fff;
+  padding: 0 10px;
+  color: #888;
+  font-size: 13px;
+  position: relative;
+  z-index: 1;
+}
+
+.divider::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  height: 1px;
+  width: 100%;
+  background: #ccc;
+  z-index: 0;
+}
+
+/* Google login */
+.google-btn {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #ccc;
+  background: #fff;
+  border-radius: 10px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+}
+
+.google-btn:hover {
+  background: #f5f5f5;
+  transform: scale(1.02);
+}
+
+.google-icon {
+  color: #db4437;
+  margin-right: 10px;
+  font-weight: bold;
+  font-size: 18px;
+}
+
+/* Error styling */
+.error-text {
+  color: #c62828;
+  margin-top: 15px;
+  text-align: center;
+  font-size: 14px;
+}
+
+/* Signup link */
+.signup-text {
+  margin-top: 25px;
+  font-size: 13px;
+  text-align: center;
+  color: #555;
+}
+
+.signup-text a {
+  color: #43a047;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.signup-text a:hover {
+  text-decoration: underline;
+}
+
+/* Forgot password */
+.forgot-password {
+  margin-top: 15px;
+  font-size: 13px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.forgot-password span {
+  color: #43a047;
+  font-weight: 500;
+  text-decoration: underline;
+}
+
+.forgot-password:hover span {
+  color: #2e7d32;
+}
+
+/* Responsive behavior */
+@media (max-width: 768px) {
+  .login-wrapper {
+    flex-direction: column;
+  }
+
+  .login-left {
+    display: none;
+  }
+
+  .login-right {
+    flex: 1;
+    padding: 2rem;
+  }
+}

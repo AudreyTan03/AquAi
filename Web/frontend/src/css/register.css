@@ -1,0 +1,145 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;600&display=swap');
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* Background */
+body, .register-page {
+  background: url('../images/background.jpg') no-repeat center center;
+  background-size: cover;
+  font-family: 'Poppins', sans-serif;
+}
+
+.register-page {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  background-color: #f4fdf4;
+}
+
+/* Form Layout */
+.register-wrapper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  width: 100%;
+  max-width: 450px;
+}
+
+.register-box {
+  background: #fff;
+  padding: 40px;
+  border-radius: 20px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+  width: 100%;
+  max-width: 400px;
+  animation: fadeInUp 0.8s ease-out;
+}
+
+.register-box h2 {
+  font-size: 28px;
+  font-weight: 600;
+  color: #2e7d32;
+  margin-bottom: 10px;
+}
+
+.register-box p {
+  font-size: 14px;
+  color: #4e6e4e;
+  margin-bottom: 30px;
+}
+
+/* Input Fields */
+form input {
+  width: 100%;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid #b2dfdb;
+  margin-bottom: 20px;
+  transition: 0.3s;
+}
+
+form input:focus {
+  border-color: #66bb6a;
+  outline: none;
+}
+
+form label {
+  display: block;
+  margin: 10px 0 5px;
+  font-size: 14px;
+  color: #3e3e3e;
+}
+
+/* Button */
+.register-btn {
+  width: 100%;
+  padding: 12px;
+  background: linear-gradient(to right, #66bb6a, #43a047);
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-weight: 500;
+  cursor: pointer;
+  margin-top: 10px;
+  transition: background 0.3s;
+}
+
+.register-btn:hover {
+  background: linear-gradient(to right, #57a958, #388e3c);
+}
+
+/* Divider */
+.divider {
+  text-align: center;
+  margin: 20px 0;
+  position: relative;
+}
+
+.divider span {
+  background: #fff;
+  padding: 0 10px;
+  color: #888;
+  font-size: 13px;
+  z-index: 1;
+  position: relative;
+}
+
+.divider::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  height: 1px;
+  width: 100%;
+  background: #ccc;
+  z-index: 0;
+}
+
+/* Error & Success Message */
+.error-text {
+  color: #c62828;
+  margin-top: 15px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.message-text {
+  color: #43a047;
+  margin-top: 15px;
+  text-align: center;
+  font-size: 14px;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .register-wrapper {
+    flex-direction: column;
+    padding: 20px;
+  }
+}

@@ -1,0 +1,279 @@
+.landing-container {
+  position: relative;
+  min-height: 100vh;
+  overflow: hidden;
+  font-family: 'Segoe UI', sans-serif;
+}
+
+.background-layer {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  filter: brightness(0.4);
+  z-index: 0;
+}
+
+.main-layer {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 2rem;
+  gap: 3rem;
+  color: white;
+}
+
+.hero-section {
+  text-align: center;
+  padding: 2rem 1rem;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.hero-title {
+  font-size: 3rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+  animation: fadeInUp 0.8s ease-out both;
+}
+
+.hero-subtitle {
+  font-size: 1.4rem;
+  color: #e0e0e0;
+  animation: zoomFade 1.2s ease-out both;
+}
+
+.aquaponics-section {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 1rem;
+}
+
+.text-section, .image-section {
+  flex: 1 1 350px;
+  max-width: 600px;
+}
+
+.aquaponics-title-box {
+  background-color: rgba(255, 255, 255, 0.1);
+  padding: 1.5rem;
+  border-radius: 15px;
+  font-size: 1.8rem;
+  font-weight: bold;
+  text-align: center;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.2);
+}
+
+.aquaponics-description-box {
+  margin-top: 1rem;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 1.2rem;
+  border-radius: 10px;
+  font-size: 1.1rem;
+  line-height: 1.6;
+  color: #e6e6e6;
+  backdrop-filter: blur(5px);
+}
+
+.glow-button {
+  margin-top: 2rem;
+  border: 1px solid rgba(255,255,255,0.4);
+  background-color: transparent;
+  padding: 0.6rem 1.5rem;
+  border-radius: 999px;
+  font-size: 1rem;
+  color: white;
+  cursor: pointer;
+  transition: box-shadow 0.3s ease;
+}
+
+.glow-button:hover {
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.4);
+}
+
+.shiny-text {
+  position: relative;
+  display: inline-block;
+  font-weight: bold;
+  font-size: 1.2rem;
+  color: #dcdcdc;
+}
+
+.shiny-text::before {
+  content: attr(data-text);
+  position: absolute;
+  top: 0; left: 0;
+  color: transparent;
+  background-image: linear-gradient(
+    120deg,
+    rgba(255, 255, 255, 0) 40%,
+    rgba(255, 255, 255, 0.9) 50%,
+    rgba(255, 255, 255, 0) 60%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: shine 3s linear infinite;
+}
+
+.image-section {
+  position: relative;
+  overflow: hidden;
+  border-radius: 15px;
+  height: 420px;
+}
+
+.image-track {
+  display: flex;
+  animation: scroll 25s linear infinite;
+}
+
+.aquaponics-image {
+  width: 250px;
+  height: 400px;
+  object-fit: cover;
+  margin-right: 10px;
+  border-radius: 12px;
+  transition: transform 0.3s ease;
+}
+
+.aquaponics-image:hover {
+  transform: scale(1.05);
+  z-index: 2;
+}
+
+/* Animations */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes zoomFade {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes scroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+@keyframes shine {
+  0% { background-position: 200% center; }
+  100% { background-position: -200% center; }
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .hero-title {
+    font-size: 2.2rem;
+  }
+
+  .hero-subtitle {
+    font-size: 1.1rem;
+  }
+
+  .aquaponics-section {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .aquaponics-image {
+    width: 200px;
+    height: 300px;
+  }
+
+  .image-track {
+    width: calc(200px * 6);
+  }
+}
+
+@media (max-width: 480px) {
+  .hero-title {
+    font-size: 1.8rem;
+  }
+
+  .shiny-text {
+    font-size: 1rem;
+  }
+
+  .glow-button {
+    font-size: 0.9rem;
+    padding: 0.5rem 1rem;
+  }
+}
+
+/* Feature Section Styles */
+.features {
+  text-align: center;
+  padding: 3rem 1.5rem;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 20px;
+  backdrop-filter: blur(5px);
+  margin: 2rem auto;
+  max-width: 1000px;
+}
+
+.features-title {
+  font-size: 2.2rem;
+  color: #fff;
+  margin-bottom: 2rem;
+  font-weight: 600;
+}
+
+.feature-grid {
+  display: flex;
+  justify-content: center;
+  gap: 2rem;
+  flex-wrap: wrap;
+}
+
+.feature-card {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-radius: 15px;
+  padding: 2rem 1.5rem;
+  width: 260px;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.08);
+  color: #f0f0f0;
+}
+
+.feature-card:hover {
+  transform: translateY(-10px);
+  box-shadow: 0 0 18px rgba(255, 255, 255, 0.2);
+}
+
+.icon {
+  font-size: 2.5rem;
+  margin-bottom: 1rem;
+  transition: transform 0.3s ease;
+}
+
+.feature-card:hover .icon {
+  transform: scale(1.2);
+}
+
+.feature-card h3 {
+  font-size: 1.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.feature-card p {
+  font-size: 1rem;
+  color: #d0d0d0;
+}
+
+@media (max-width: 768px) {
+  .feature-grid {
+    flex-direction: column;
+    align-items: center;
+  }
+}

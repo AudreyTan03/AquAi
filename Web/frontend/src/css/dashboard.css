@@ -1,0 +1,338 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700&display=swap");
+
+/* ========= DASHBOARD LAYOUT ========= */
+.dashboard-body {
+  display: flex;
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 800px at -10% -20%, #ecfdf5 0%, transparent 60%),
+    radial-gradient(900px 700px at 110% 15%, #e6f7ee 0%, transparent 55%),
+    #f4f6f9;
+  font-family: 'Inter', sans-serif;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+.dashboard-container { display: flex; width: 100%; }
+.main-content {
+  flex: 1; padding: 2rem; transition: all 0.3s ease;
+  background-color: #f4f6f9 !important; overflow-y: auto;
+}
+.dashboard-title {
+  font-size: 2rem; font-weight: 800; color: #0d4812;
+  margin: .25rem 0 1.25rem; letter-spacing: -.015em;
+}
+
+/* header row */
+.header-row{
+  display:flex; align-items:center; justify-content:space-between;
+  gap:12px; margin: 2px 0 10px;
+}
+.sync-pill{
+  background: linear-gradient(180deg, #ffffff, #f8fafb);
+  border:1px solid #e6e8eb; border-radius: 999px; padding: 6px 10px;
+  font-weight:700; color:#0b1720; font-size:.85rem;
+  box-shadow: 0 6px 14px rgba(2,8,23,.06);
+}
+.sync-pill::before{
+  content:""; display:inline-block; width:8px; height:8px; border-radius:50%;
+  background:#22c55e; margin-right:8px; vertical-align: middle;
+  box-shadow: 0 0 0 0 rgba(34,197,94,.5); animation: pulseDot 1.4s infinite;
+}
+@keyframes pulseDot{ 0%{ box-shadow:0 0 0 0 rgba(34,197,94,.5) } 100%{ box-shadow:0 0 0 10px rgba(34,197,94,0) } }
+
+/* ========= SECTIONS ========= */
+.dashboard-section { margin-bottom: 2rem;margin-top: 20px; }
+.grid-section { display:grid; grid-template-columns: 1fr 1fr; gap:2rem; margin-bottom:2rem; }
+@media (max-width: 1200px) { .grid-section { grid-template-columns: 1fr; } }
+
+/* ========= CARDS GRID ========= */
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(260px,1fr));
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+@media (max-width: 1024px){ .cards-grid{ grid-template-columns: 1fr; } }
+
+/* ========= CARD LOOK ========= */
+.card--light {
+  background: #fff !important;
+  border: 1px solid rgba(2,8,23,.08);
+  box-shadow: 0 1px 2px rgba(2,8,23,.04), 0 10px 22px rgba(2,8,23,.06);
+}
+.card:hover { transform: translateY(-4px); box-shadow: 0 10px 24px rgba(0,0,0,0.10); }
+
+/* ========= METRIC CARD ========= */
+.metric-card {
+  display:flex; align-items:center; justify-content:space-between;
+  gap: 1.25rem; text-align:left; padding: 1.25rem 1.5rem; border-left:6px solid #d1d5db;
+  border-radius: 16px; transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease, background .25s ease;
+  position:relative; overflow:hidden;
+}
+.metric-card::after{
+  content:""; position:absolute; inset:-80px auto auto -80px; width:160px; height:160px; border-radius:50%;
+  background: radial-gradient(55% 55% at 50% 50%, rgba(22,163,74,.10), transparent 60%); pointer-events:none;
+}
+.metric-left { min-width: 220px; }
+.metric-head h4 {
+  color: #0b1720; margin: 0 0 2px; font-weight: 800; font-size: 1rem; letter-spacing: -.01em;
+}
+.metric-value {
+  font-size: 2.25rem; line-height: 1.05; color: #0b1720;
+  font-weight: 900; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+}
+.metric-value .unit { font-size: 1rem; opacity: .9; color: #475569; margin-left:6px; }
+.range-right { flex: 1; display:flex; justify-content:flex-end; }
+
+/* ========= HEALTH BAR (existing styles + tweaks) ========= */
+.healthbar { width:auto; display:grid; grid-template-columns:14px auto; align-items:center; gap:.6rem; }
+.healthbar-track {
+  position:relative; width:14px; height:120px; border-radius:999px;
+  background: linear-gradient(to top, #ef4444 0%, #f59e0b 50%, #22c55e 100%);
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.25); overflow:hidden;
+}
+.healthbar-track::after{
+  content:""; position:absolute; inset:8px 2px;
+  background: repeating-linear-gradient(to top, rgba(255,255,255,.35), rgba(255,255,255,.35) 1px, transparent 1px, transparent 16px);
+  opacity:.35; pointer-events:none;
+}
+.healthbar-ok{
+  position:absolute; left:-3px; width:20px; border-radius:999px;
+  background: rgba(34,197,94,.22); border:1px solid rgba(34,197,94,.55); pointer-events:none;
+}
+.healthbar-thumb{
+  position:absolute; left:50%; transform: translate(-50%, 50%);
+  width:16px; height:16px; border-radius:999px; background:#fff; border:3px solid rgba(2,8,23,.65);
+  box-shadow: 0 4px 10px rgba(0,0,0,.28), 0 0 0 3px rgba(255,255,255,.85);
+}
+.healthbar-labels{
+  display:flex; flex-direction:column; justify-content:space-between; height:120px; font-size:.72rem;
+  color:#475569; font-weight:600; margin-top:0;
+}
+.healthbar-status{
+  margin-top:.5rem; font-size:.8rem; font-weight:700; padding:.3rem .6rem; border-radius:999px; width:max-content; margin-left:auto;
+  color:#064e3b; background:#ecfdf5; border:1px solid rgba(5,150,105,.25);
+}
+.healthbar-status.low{ background:#fef2f2; color:#7f1d1d; border-color:rgba(239,68,68,.25); }
+.healthbar-status.high{ background:#fffbeb; color:#7c2d12; border-color:rgba(245,158,11,.25); }
+.healthbar-status.healthy{ background:#ecfdf5; color:#064e3b; border-color:rgba(16,185,129,.25); }
+
+/* ========= PREDICTION CHIP ========= */
+.prediction{
+  margin-top: .35rem; display:inline-flex; align-items:center; gap:.4rem;
+  font-size:.95rem; font-weight:700; color:#0b1720; background:#eef7f0; border:1px solid rgba(22,163,74,.18); padding:.15rem .4rem; border-radius:8px;
+}
+.prediction .label{ font-weight: 700; color:#0b3b2b; opacity:.8; }
+
+/* ========= CALENDAR / HISTORY (unchanged structure, kept styles) ========= */
+.calendar-section {
+  background-color: #ffffff; padding: 1.5rem; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.04);
+}
+.calendar-section h3 { font-size: 1.375rem; font-weight: 600; color: black; margin-bottom: 1rem; }
+.tilapia-gap { margin-bottom: 32px; }
+@media (min-width: 1024px){ .tilapia-gap{ margin-bottom: 40px; } }
+
+/* ========= RESPONSIVE ========= */
+@media (max-width: 768px) {
+  .main-content { padding: 1rem; }
+  .cards-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .dashboard-title { font-size: 1.5rem; }
+}
+
+/* ========= STATUS TEXT (Under metric name) ========= */
+.status-text{
+  margin: 2px 0 6px;
+  font-weight: 800; letter-spacing: .005em;
+  font-size: .98rem; color:#475569;
+  display:inline-flex; align-items:center; gap:8px;
+}
+.status-text::before{
+  content:""; width:8px; height:8px; border-radius:999px; background:#94a3b8;
+  box-shadow: 0 0 0 2px rgba(148,163,184,.18);
+}
+.status-text.ok{ color:#0f5132; }
+.status-text.ok::before{ background:#16a34a; box-shadow:0 0 0 2px rgba(22,163,74,.18); }
+.status-text.warn{ color:#7a3e06; }
+.status-text.warn::before{ background:#f59e0b; box-shadow:0 0 0 2px rgba(245,158,11,.22); }
+.status-text.danger{ color:#7a1414; }
+.status-text.danger::before{ background:#ef4444; box-shadow:0 0 0 2px rgba(239,68,68,.22); }
+
+/* ========= Dynamic status styling (pure CSS, :has) ========= */
+.metric-card,
+.metric-card .metric-value {
+  transition: color .22s ease, box-shadow .22s ease, border-color .22s ease, transform .22s ease;
+}
+
+/* Healthy */
+.metric-card:has(.healthbar-status.healthy) {
+  border-left-color:#16a34a !important;
+  box-shadow: 0 1px 2px rgba(2,8,23,.05), 0 12px 28px rgba(22,163,74,.12);
+}
+.metric-card:has(.healthbar-status.healthy) .metric-value { color:#16a34a !important; }
+
+/* High */
+.metric-card:has(.healthbar-status.high) {
+  border-left-color:#f59e0b !important;
+  box-shadow: 0 1px 2px rgba(2,8,23,.05), 0 12px 28px rgba(245,158,11,.12);
+}
+.metric-card:has(.healthbar-status.high) .metric-value { color:#f59e0b !important; }
+
+/* Low */
+.metric-card:has(.healthbar-status.low) {
+  border-left-color:#ef4444 !important;
+  box-shadow: 0 1px 2px rgba(2,8,23,.05), 0 12px 28px rgba(239,68,68,.14);
+}
+.metric-card:has(.healthbar-status.low) .metric-value {
+  color:#ef4444 !important; animation: metric-attn .8s ease-out 1;
+}
+@keyframes metric-attn{ 0%{transform:translateY(0)} 35%{transform:translateY(-2px)} 100%{transform:translateY(0)} }
+
+/* keep units readable */
+.metric-card:has(.healthbar-status.low) .unit,
+.metric-card:has(.healthbar-status.high) .unit,
+.metric-card:has(.healthbar-status.healthy) .unit { color:#475569 !important; }
+
+/* tint the prediction slightly per status */
+.metric-card:has(.healthbar-status.healthy) .prediction{ background:#eef7f0; border-color:rgba(22,163,74,.18); color:#0b3b2b; }
+.metric-card:has(.healthbar-status.high) .prediction{ background:#fff7e6; border-color:rgba(245,158,11,.25); color:#7a3e06; }
+.metric-card:has(.healthbar-status.low) .prediction{ background:#fff1f1; border-color:rgba(239,68,68,.25); color:#7a1414; }
+
+: 
+/* If legacy "card green" class exists, neutralize its gradient within dashboard-section */
+.dashboard-section .card.green.metric-card{
+  background: #ffffff !important;
+}
+
+/* Health bar labels readable on white */
+.dashboard-section .healthbar-labels{ color: var(--text-muted) !important; }
+
+/* Prediction chip: subtle green */
+.dashboard-section .prediction{
+  background: #eef7f0;
+  border: 1px solid rgba(22,163,74,.18);
+  color: var(--text-strong);
+}
+.dashboard-section .prediction .label{ color: var(--text-muted); }
+
+/* Keep the vertical bar style; just a slightly crisper inner shadow on white */
+.dashboard-section .healthbar-track{
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.18);
+}
+
+/* space between Tilapia and the chart below */
+.tilapia-gap { margin-bottom: 32px; }   /* 2rem */
+@media (min-width: 1024px){
+  .tilapia-gap { margin-bottom: 40px; } /* a touch more on large screens */
+}
+
+
+/* Before: grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); */
+/* After: Feeding Schedule gets more width */
+.top-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.6fr);
+  gap: 20px;
+  align-items: stretch;
+  margin-bottom: 20px;
+}
+
+.top-row .aq-card--wide {
+  height: 100%;
+}
+
+.top-right > * {
+  height: 100%;
+}
+
+@media (max-width: 1024px) {
+  .top-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --- Detection summary chips --- */
+.summary-row{
+  display:flex;
+  gap:16px;
+  margin: 12px 0 24px;
+  flex-wrap: wrap;
+}
+
+.summary-chip{
+  flex: 1 1 320px;
+  display:flex; align-items:center; justify-content:space-between;
+  gap:12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background:
+    radial-gradient(600px 300px at -10% -50%, rgba(22,163,74,.06), transparent 60%),
+    #ffffff;
+  border:1px solid rgba(2,8,23,.08);
+  box-shadow: 0 1px 2px rgba(2,8,23,.04);
+  transition: box-shadow .2s ease, border-color .2s ease, transform .2s ease, background .2s ease;
+}
+.summary-chip:hover{
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(2,8,23,.06);
+  border-color: rgba(2,8,23,.12);
+}
+
+.summary-chip.ok{
+  background:
+    radial-gradient(600px 300px at -10% -50%, rgba(22,163,74,.08), transparent 60%),
+    #ffffff;
+  border-color: #d7efe2;
+  box-shadow: 0 1px 2px rgba(16,185,129,.10), 0 10px 22px rgba(16,185,129,.08);
+}
+
+.summary-chip.empty{
+  background:
+    radial-gradient(600px 300px at -10% -50%, rgba(15,23,42,.03), transparent 60%),
+    #ffffff;
+  border-color: #e7ecf0;
+}
+
+/* content */
+.chip-left{
+  display:flex; align-items:center; gap:10px; min-width: 180px;
+}
+.chip-icon{
+  display:inline-grid; place-items:center;
+  width:28px; height:28px; border-radius:8px;
+  background:#f0fdf4; color:#166534; font-size:16px;
+  border:1px solid #cfe9d8;
+}
+.summary-chip.empty .chip-icon{
+  background:#f8fafc; color:#475569; border-color:#e6eef0;
+}
+
+.chip-title{
+  font-weight: 800; letter-spacing: -.01em; color:#0b1720;
+}
+
+.chip-meta{
+  display:flex; align-items:center; gap:8px;
+}
+.dot{
+  width:10px; height:10px; border-radius:999px; background:#cbd5e1;
+  box-shadow: 0 0 0 2px rgba(203,213,225,.25);
+}
+.dot-ok{
+  background:#22c55e;
+  box-shadow: 0 0 0 2px rgba(34,197,94,.20);
+}
+.chip-text{
+  font-weight: 700; color:#0b1720;
+}
+.chip-text.muted{
+  color:#64748b; font-weight: 600;
+}
+
+/* compact on small screens */
+@media (max-width: 640px){
+  .summary-chip{ flex: 1 1 100%; }
+}
