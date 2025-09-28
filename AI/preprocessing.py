@@ -56,8 +56,8 @@ def preprocess():
 
 if __name__ == "__main__":
     X, y, scaler, df = preprocess()
-    print(f"✅ Preprocessed: {X.shape[0]} sequences, {X.shape[1]} timesteps, {X.shape[2]} features")
-    print(f"✅ Scaler saved to {os.path.join(SCALER_DIR, 'scaler_X.pkl')}")
+    print(f"Preprocessed: {X.shape[0]} sequences, {X.shape[1]} timesteps, {X.shape[2]} features")
+    print(f"Scaler saved to {os.path.join(SCALER_DIR, 'scaler_X.pkl')}")
     print(df.head())
  
 
