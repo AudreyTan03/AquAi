@@ -1,4 +1,3 @@
-# preprocessing.py
 import os
 import numpy as np
 import pandas as pd
@@ -20,15 +19,17 @@ supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 def load_data():
     response = supabase.table(SUPABASE_TABLE).select("*").execute()
     if not response.data:
-        raise ValueError("❌ No data retrieved from Supabase!")
+        raise ValueError("No data retrieved from Supabase!")
 
     df = pd.DataFrame(response.data)
+
     df = df.fillna(0)
 
     df['timestamp'] = pd.to_datetime(df['timestamp'])
+    df = df.sort_values('timestamp').reset_index(drop=True)
 
     keep_cols = ['timestamp', 'temperature_probe', 'ph', 'ammonia', 'water_level']
-    df = df[keep_cols].sort_values('timestamp').reset_index(drop=True)
+    df = df[keep_cols]
 
     return df
 
@@ -41,6 +42,7 @@ def preprocess():
     scaler_X = MinMaxScaler()
     X_scaled = scaler_X.fit_transform(X_raw)
 
+    os.makedirs(SCALER_DIR, exist_ok=True)
     joblib.dump(scaler_X, os.path.join(SCALER_DIR, "scaler_X.pkl"))
 
     X_seq, y_seq = [], []
@@ -56,11 +58,6 @@ def preprocess():
 
 if __name__ == "__main__":
     X, y, scaler, df = preprocess()
-    print(f"Preprocessed: {X.shape[0]} sequences, {X.shape[1]} timesteps, {X.shape[2]} features")
-    print(f"Scaler saved to {os.path.join(SCALER_DIR, 'scaler_X.pkl')}")
+    print(f"✅ Preprocessed: {X.shape[0]} sequences, {X.shape[1]} timesteps, {X.shape[2]} features")
+    print(f"✅ Scaler saved to {os.path.join(SCALER_DIR, 'scaler_X.pkl')}")
     print(df.head())
- 
-
-
-
-
