@@ -1,31 +1,27 @@
-# insert_test_log.py
+from supabase import create_client
 import os
-import random
-import pandas as pd
-from supabase import create_client, Client
+from constants import SUPABASE_TABLE
 from dotenv import load_dotenv
-from constants import *
+from datetime import datetime
 
 load_dotenv()
+
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
-
-if not SUPABASE_URL or not SUPABASE_KEY:
-    raise ValueError("❌ SUPABASE_URL or SUPABASE_KEY not set in .env!")
-
-supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 def insert_dummy_log():
     new_log = {
-        "temperature_probe": round(random.uniform(22, 30), 2),
-        "ph": round(random.uniform(6.5, 8.5), 2),
-        "ammonia": round(random.uniform(0, 1), 3),
-        "water_level": round(random.uniform(10, 30), 2),
-        "timestamp": pd.Timestamp.utcnow().isoformat()
+    "temperature_probe": 27.5,
+    "ph": 7.2,
+    "ammonia": 0.02,
+    "water_level": 15.6,
+    "timestamp": "2025-09-29T12:00:00Z"
+    
     }
 
     response = supabase.table(SUPABASE_TABLE).insert(new_log).execute()
-    print("✅ Inserted test log:", response.data)
+    print("Inserted:", response)
 
 if __name__ == "__main__":
     insert_dummy_log()
