@@ -83,7 +83,7 @@ body{
   text-align:center;
   margin: 0 0 var(--space-5);
 }
-p{ font-size: var(--fs-200); line-height: 1.6; color:#314731; }
+p{ font-size: var(--fs-200); line-height: 1.6; color:#f3f3f3; }
 small, .muted{ font-size: var(--fs-100); color: var(--muted); }
 
 /* ===== Inputs / buttons ===== */
