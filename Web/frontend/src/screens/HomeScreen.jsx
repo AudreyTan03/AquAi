@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { ref, onValue } from "firebase/database";
-import { database } from "../config/firebase";
+import { supabase } from "../config/supabase";
 import Sidebar from "../components/Sidebar";
 import "../css/dashboard.css";
 import Charts from "../components/Charts";
 import HealthRangeBar from "../components/HealthRangeBar";
+import { ref, onValue } from "firebase/database";
 
 import TilapiaScreen from "./TilapiaScreen";
 import PlantScreen from "./PlantScreen";
@@ -154,55 +154,63 @@ const HomeScreen = () => {
   };
 
   useEffect(() => {
-    const waterDataRef = ref(database, "water_data");
-    const unsub = onValue(waterDataRef, (snapshot) => {
-      if (!snapshot.exists()) {
+    const fetchData = async () => {
+      try {
+        // Fetch latest sensor log
+        const { data: latestSensor, error: sensorError } = await supabase
+          .from('sensor_logs')
+          .select('timestamp, ph, ammonia, water_level, temperature_probe')
+          .order('id', { ascending: false })
+          .limit(1);
+
+        if (sensorError) {
+          console.error('Error fetching latest sensor log:', sensorError);
+          setData(null);
+        } else if (latestSensor && latestSensor.length > 0) {
+          const entry = latestSensor[0];
+          const mappedData = {
+            water_pH: entry.ph,
+            water_temp: entry.temperature_probe,
+            ammonia: entry.ammonia,
+            water_level: entry.water_level,
+          };
+          setData(mappedData);
+        } else {
+          setData(null);
+        }
+
+        // Fetch latest prediction
+        const { data: latestPred, error: predError } = await supabase
+          .from('predictions')
+          .select('predicted_ph, predicted_ammonia, predicted_water_level, predicted_temperature_probe')
+          .order('id', { ascending: false })
+          .limit(1);
+
+        if (predError) {
+          console.error('Error fetching latest prediction:', predError);
+          setPred({ ph: null, temp: null, ammonia: null, level: null });
+        } else if (latestPred && latestPred.length > 0) {
+          const predData = latestPred[0];
+          setPred({
+            ph: predData.predicted_ph,
+            temp: predData.predicted_temperature_probe,
+            ammonia: predData.predicted_ammonia,
+            level: predData.predicted_water_level,
+          });
+        } else {
+          setPred({ ph: null, temp: null, ammonia: null, level: null });
+        }
+      } catch (err) {
+        console.error('Error fetching data:', err);
         setData(null);
         setPred({ ph: null, temp: null, ammonia: null, level: null });
-        return;
       }
-      const allData = snapshot.val();
+    };
 
-      const recs = Object.entries(allData)
-        .map(([key, entry]) => ({ t: getTimeMs(key, entry), entry }))
-        .filter((r) => Number.isFinite(r.t))
-        .sort((a, b) => a.t - b.t);
-
-      if (!recs.length) {
-        setData(null);
-        setPred({ ph: null, temp: null, ammonia: null, level: null });
-        return;
-      }
-
-      const latestEntry = recs[recs.length - 1].entry;
-      setData(latestEntry);
-
-      // last N points for prediction
-      const windowed = recs.slice(-50);
-
-      const pPh = predictPlus15m(windowed, (e) => e?.water_pH ?? e?.ph ?? e?.pH);
-      const pTmp = predictPlus15m(
-        windowed,
-        (e) => e?.water_temp ?? e?.tempC ?? e?.temperature ?? e?.temperatureC
-      );
-      const pAmm = predictPlus15m(
-        windowed,
-        (e) => e?.ammonia ?? e?.ammoniaPPM ?? e?.NH3 ?? e?.TAN ?? e?.ammonia_tan
-      );
-      const pLvl = predictPlus15m(windowed, (e) => {
-        const { value, unit } = readWaterLevel(e);
-        // predict in the card's displayed unit
-        return value;
-      });
-
-      setPred({
-        ph: Number.isFinite(pPh) ? pPh : null,
-        temp: Number.isFinite(pTmp) ? pTmp : null,
-        ammonia: Number.isFinite(pAmm) ? pAmm : null,
-        level: Number.isFinite(pLvl) ? pLvl : null,
-      });
-    });
-    return () => unsub();
+    fetchData();
+    // Set interval to fetch every 30 seconds for near real-time
+    const interval = setInterval(fetchData, 30000);
+    return () => clearInterval(interval);
   }, []);
 
   // ---- current values (with key fallbacks) ----
