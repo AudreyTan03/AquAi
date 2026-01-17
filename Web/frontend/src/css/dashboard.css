@@ -336,3 +336,40 @@
 @media (max-width: 640px){
   .summary-chip{ flex: 1 1 100%; }
 }
+
+
+
+/* --- Layout for: [pH | Water Level | Tilapia] / [Ammonia | Temp | Plant] --- */
+.content-grid{
+  display:grid;
+  grid-template-columns: 1.4fr 1fr;  /* left wider for metrics */
+  gap: 20px;
+  margin-top: 8px;
+}
+@media (max-width: 1200px){
+  .content-grid{ grid-template-columns: 1fr; }
+}
+
+.metrics-two-by-two{
+  display:grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 1.5rem;
+}
+@media (max-width: 720px){
+  .metrics-two-by-two{ grid-template-columns: 1fr; }
+}
+
+.side-stack{
+  display:flex;
+  flex-direction:column;
+  gap: 1.5rem;
+}
+
+.side-card{
+  border-radius: 16px;
+  background:#fff;
+  border: 1px solid rgba(2,8,23,.08);
+  box-shadow: 0 1px 2px rgba(2,8,23,.04), 0 10px 22px rgba(2,8,23,.06);
+  padding: 1rem;
+}
+.side-card h3{ margin: 0 0 .75rem; font-weight: 700; }
