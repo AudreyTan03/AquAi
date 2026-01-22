@@ -6,6 +6,8 @@ import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import {getDatabase}  from "firebase/database";
 import { getMessaging } from "firebase/messaging";
+import { getStorage } from "firebase/storage";
+
 
 
 
@@ -33,6 +35,7 @@ const analytics = getAnalytics(app);
 // Initialize and export Firebase services
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+export const storage = getStorage(app);
 export const database = getDatabase(app);
 const ai = getAI(app, { backend: new GoogleAIBackend() });
 export const model = getGenerativeModel(ai, { model: "gemini-2.5-flash" });
