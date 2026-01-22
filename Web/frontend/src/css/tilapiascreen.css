@@ -357,3 +357,34 @@ small, .muted{ font-size: var(--fs-100); color: var(--muted); }
   display: block;
   border-radius: 10px;
 }
+
+/* ===== Responsive Latest Image (Plant + Tilapia) ===== */
+.plant-latest-img,
+.tilapia-latest-img{
+  display: block;
+
+  /* full width on small screens, capped on desktop */
+  width: 100%;
+  max-width: min(860px, 100%);
+
+  /* responsive height: adapts to screen size */
+  height: clamp(220px, 42vw, 460px);
+
+  /* choose:
+     contain = no cropping
+     cover   = fills frame (may crop) */
+  object-fit: contain;
+
+  margin: 0 auto;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: var(--shadow-1);
+}
+
+/* Optional: make it a bit shorter on tiny devices */
+@media (max-width: 420px){
+  .plant-latest-img,
+  .tilapia-latest-img{
+    height: 210px;
+  }
+}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { ref, listAll, getDownloadURL } from "firebase/storage";
 import { storage } from "../config/firebase";
 
@@ -6,30 +6,30 @@ export default function PlantScreen() {
   const [latestImageUrl, setLatestImageUrl] = useState(null);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    fetchLatestImage();
+  // Filename example: plant_2025-11-20_19-06-59.jpg
+  const extractTimestamp = (filename) => {
+    const match = filename.match(/plant_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/);
+    if (!match) return 0;
 
-    const interval = setInterval(fetchLatestImage, 30000); // auto-refresh
-    return () => clearInterval(interval);
-  }, []);
+    const date = match[1];
+    const time = match[2].replace(/-/g, ":");
+    return new Date(`${date} ${time}`).getTime(); // return number for sorting
+  };
 
-  const fetchLatestImage = async () => {
+  const fetchLatestImage = useCallback(async () => {
     try {
-      // 🔥 camera2 folder
       const folderRef = ref(storage, "plant");
-
       const response = await listAll(folderRef);
 
       if (!response.items.length) {
+        setLatestImageUrl(null);
         setError("No plant images found in Storage.");
         return;
       }
 
-      // Sort descending by timestamp in filename
+      // Sort newest-first by timestamp parsed from filename
       const newest = response.items.sort((a, b) => {
-        const tA = extractTimestamp(a.name);
-        const tB = extractTimestamp(b.name);
-        return tB - tA;
+        return extractTimestamp(b.name) - extractTimestamp(a.name);
       })[0];
 
       const url = await getDownloadURL(newest);
@@ -37,19 +37,16 @@ export default function PlantScreen() {
       setError(null);
     } catch (err) {
       console.error(err);
+      setLatestImageUrl(null);
       setError("Failed to fetch latest plant image.");
     }
-  };
+  }, []);
 
-  // Filename example: plant_2025-11-20_19-06-59.jpg
-  const extractTimestamp = (filename) => {
-    const parts = filename.split("_");
-    if (parts.length < 3) return 0;
-
-    return new Date(
-      `${parts[1]} ${parts[2].replace(".jpg", "").replace(/-/g, ":")}`,
-    );
-  };
+  useEffect(() => {
+    fetchLatestImage();
+    const interval = setInterval(fetchLatestImage, 30000); // auto-refresh
+    return () => clearInterval(interval);
+  }, [fetchLatestImage]);
 
   return (
     <div className="plant-embed">
@@ -63,7 +60,7 @@ export default function PlantScreen() {
             src={latestImageUrl}
             alt="Latest Plant Capture"
             className="plant-latest-img"
-            style={{ width: "100%", borderRadius: "12px" }}
+            loading="lazy"
           />
         ) : (
           <p className="muted">Fetching latest image…</p>

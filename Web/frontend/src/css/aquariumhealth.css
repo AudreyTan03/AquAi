@@ -172,44 +172,89 @@
   100% { background-position: -200% 0; }
 }
 
-/* Status color variations for whole card */
+/* ================================
+   STATUS: Whole Card (Refined)
+================================ */
+
 .status-healthy {
-  border: 2px solid #16a34a;
-  box-shadow: 0 0 12px rgba(22, 163, 74, 0.2);
-  transition: all 0.3s ease;
+  border: 1.5px solid rgba(22, 163, 74, 0.55);
+  background: linear-gradient(
+    180deg,
+    rgba(22, 163, 74, 0.04),
+    rgba(22, 163, 74, 0.01)
+  );
+  box-shadow:
+    0 10px 28px rgba(22, 163, 74, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  transition: box-shadow 0.3s ease, border-color 0.3s ease;
 }
 
 .status-unhealthy {
-  border: 2px solid #dc2626;
-  box-shadow: 0 0 12px rgba(220, 38, 38, 0.25);
-  transition: all 0.3s ease;
+  border: 1.5px solid rgba(220, 38, 38, 0.55);
+  background: linear-gradient(
+    180deg,
+    rgba(220, 38, 38, 0.05),
+    rgba(220, 38, 38, 0.015)
+  );
+  box-shadow:
+    0 10px 28px rgba(220, 38, 38, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  transition: box-shadow 0.3s ease, border-color 0.3s ease;
 }
 
-/* Status badge styles */
+/* Optional subtle hover lift */
+.status-healthy:hover,
+.status-unhealthy:hover {
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+
+/* ================================
+   STATUS BADGE (Pill)
+================================ */
+
 .aq-status-badge {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 700;
   padding: 6px 12px;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  letter-spacing: 0.25px;
+  border: 1px solid transparent;
+  white-space: nowrap;
 }
 
+/* Healthy badge */
 .aq-status-badge.healthy {
-  background-color: #dcfce7;
-  color: #166534;
+  background: linear-gradient(180deg, #ecfdf5, #dcfce7);
+  color: #14532d;
+  border-color: #bbf7d0;
+  box-shadow: 0 4px 10px rgba(22, 163, 74, 0.18);
 }
 
+/* Unhealthy badge */
 .aq-status-badge.unhealthy {
-  background-color: #fee2e2;
-  color: #991b1b;
+  background: linear-gradient(180deg, #fff1f2, #fee2e2);
+  color: #7f1d1d;
+  border-color: #fecaca;
+  box-shadow: 0 4px 10px rgba(220, 38, 38, 0.22);
 }
 
-/* Warning text for unhealthy state */
+
+/* ================================
+   WARNING TEXT (Cleaner + Softer)
+================================ */
+
 .aq-warning-text {
-  margin-top: 10px;
-  font-size: 13px;
-  font-weight: 500;
-  color: #991b1b;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #7f1d1d;
+  line-height: 1.4;
+  letter-spacing: 0.15px;
+  opacity: 0.95;
 }
