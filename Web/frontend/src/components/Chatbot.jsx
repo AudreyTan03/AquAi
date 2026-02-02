@@ -39,32 +39,33 @@ const ChatbotModal = () => {
   const push = (role, text) => setMessages((p) => [...p, { role, text }]);
 
   const sendMessage = async (preset) => {
-    const text = typeof preset === "string" ? preset : input;
-    if (!text.trim() || loading) return;
+  const text = typeof preset === "string" ? preset : input;
+  if (!text.trim() || loading) return;
 
-    push("user", text); // Show as user message
-    setInput("");
-    setLoading(true);
-    push("bot", "__thinking__"); // Bot is "thinking"
+  push("user", text);
+  setInput("");
+  setLoading(true);
+  push("bot", "__thinking__");
 
-    try {
-      let reply;
+  try {
+  let reply;
+  const lowerText = text.toLowerCase();
 
-      if (text.toLowerCase().includes("analyze latest water quality levels")) {
-        // Run the special real-time analysis function
-        reply = await analyzeRealTimeData();
-      } else {
-        // Normal AI request
-        reply = await getGeminiResponse(text);
-      }
+  if (lowerText.includes("analyze latest water quality levels")) {
+    reply = await analyzeRealTimeData();
+  } else if (lowerText.includes("unhealthy") || lowerText.includes("check our database")) {
+    // This now uses the getGeminiResponse logic which includes the health check context
+    reply = await getGeminiResponse(text);
+  } else {
+    reply = await getGeminiResponse(text);
+  }
 
-      // Replace thinking bubble with bot's reply
-      setMessages((prev) => {
-        const arr = [...prev];
-        const idx = arr.findIndex((m) => m.text === "__thinking__");
-        if (idx !== -1) arr[idx] = { role: "bot", text: reply || "…" };
-        return arr;
-      });
+    setMessages((prev) => {
+      const arr = [...prev];
+      const idx = arr.findIndex((m) => m.text === "__thinking__");
+      if (idx !== -1) arr[idx] = { role: "bot", text: reply || "..." };
+      return arr;
+    });
 
     } catch (err) {
       console.error(err);
@@ -115,10 +116,22 @@ const ChatbotModal = () => {
             <main className="cb-messages">
               {messages.map((m, i) => (
                 <div key={i} className={`cb-row ${m.role}`}>
-                  {m.role === "bot" && <div className="cb-mini-avatar" aria-hidden="true"></div>}
-                  <div className={`cb-bubble ${m.role}`}>
-                    {m.text === "__thinking__" ? <Typing /> : m.text}
-                  </div>
+                  {m.role === "bot" && (
+                    <div className="cb-mini-avatar" aria-hidden="true"></div>
+                  )}
+<div className={`cb-bubble ${m.role}`}>
+  {m.text === "__thinking__" ? (
+    <Typing />
+  ) : (
+    /* dangerouslySetInnerHTML allows the bold <b> tags 
+        and <a> link tags from Gemini to render as UI elements 
+    */
+    <div 
+      className="cb-html-content"
+      dangerouslySetInnerHTML={{ __html: m.text }} 
+    />
+  )}
+</div>
                 </div>
               ))}
             </main>

@@ -350,3 +350,28 @@ body{
   }
 }
 
+/* Style for HTML content rendered inside bubbles */
+.cb-html-content b {
+  font-weight: 700;
+  color: #1a1a1a;
+}
+
+.cb-html-content a {
+  color: #2563eb; /* Modern Blue */
+  text-decoration: underline;
+}
+
+.cb-html-content a:hover {
+  color: #1d4ed8;
+}
+
+/* Ensure the sources list at the bottom is spaced nicely */
+.cb-html-content br + b {
+  display: inline-block;
+  margin-top: 12px;
+}
+
+.cb-html-content ul {
+  padding-left: 20px;
+  margin: 8px 0;
+}
