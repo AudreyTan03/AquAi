@@ -10,28 +10,29 @@ export default function HealthRangeBar({
   healthyMin,
   healthyMax,
   unit = "",
-  showStatus = true,
+  showStatus = false, // default OFF (no redundant status)
 }) {
   const p = value == null ? 0 : pct(value, min, max);
   const okStart = pct(healthyMin, min, max);
   const okEnd = pct(healthyMax, min, max);
   const okHeight = okEnd - okStart;
 
+  // (Optional) still available if you ever set showStatus=true
   let status = "—";
-  if (value != null) status = value < healthyMin ? "Low" : value > healthyMax ? "High" : "Healthy";
+  if (value != null) {
+    status = value < healthyMin ? "Low" : value > healthyMax ? "High" : "Healthy";
+  }
 
   return (
-    <div className="healthbar">
-      <div className="healthbar-track">
-        {/* healthy window */}
-        <div className="healthbar-ok" style={{ bottom: `${okStart}%`, height: `${okHeight}%` }} />
-        {/* current marker */}
+    <div className="healthbar" role="img" aria-label="Health range indicator">
+      <div className="healthbar-track" aria-hidden="true">
+        {/* Healthy window */}
+        <div
+          className="healthbar-ok"
+          style={{ bottom: `${okStart}%`, height: `${okHeight}%` }}
+        />
+        {/* Current marker */}
         {value != null && <div className="healthbar-thumb" style={{ bottom: `${p}%` }} />}
-      </div>
-
-      <div className="healthbar-labels">
-        <span>Healthy</span>
-        <span>Not healthy</span>
       </div>
 
       {showStatus && (

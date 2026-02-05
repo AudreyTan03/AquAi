@@ -373,3 +373,339 @@
   padding: 1rem;
 }
 .side-card h3{ margin: 0 0 .75rem; font-weight: 700; }
+
+
+/* tilapia logs */
+/* =======================
+   TILAPIA (Figma-pro logs)
+   ======================= */
+.tilapia-wrap{
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+}
+
+/* cards already use calendar-section, but we keep consistent spacing */
+.tilapia-card,
+.tilapia-logs-card{
+  background:#fff;
+  border: 1px solid rgba(2,8,23,.08);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(2,8,23,.04), 0 10px 22px rgba(2,8,23,.06);
+  padding: 14px;
+}
+
+.tilapia-card-head,
+.tilapia-logs-head{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  margin-bottom: 10px;
+} 
+
+/* .tilapia-h{
+  font-size: 1.05rem;
+  font-weight: 900;
+  letter-spacing: -.01em;
+  color:#0b1720;
+} */
+.tilapia-sub{
+  font-size:.85rem;
+  font-weight:600;
+  color:#64748b;
+  margin-top: 2px;
+}
+
+/* .tilapia-img-wrap{
+  border-radius: 14px;
+  overflow:hidden;
+  border: 1px solid rgba(2,8,23,.08);
+  background: #f8fafc;
+} */
+/* .tilapia-latest-img{
+  width:100%;
+  height:auto;
+  display:block;
+} */
+
+/* buttons */
+.t-btn{
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-weight: 800;
+  font-size: .9rem;
+  border: 1px solid rgba(2,8,23,.10);
+  cursor:pointer;
+  transition: transform .15s ease, box-shadow .15s ease, background .15s ease, border-color .15s ease;
+}
+.t-btn:active{ transform: translateY(1px); }
+
+.t-btn-ghost{
+  background: linear-gradient(180deg, #ffffff, #f8fafb);
+  color:#0b1720;
+}
+.t-btn-ghost:hover{
+  box-shadow: 0 10px 20px rgba(2,8,23,.06);
+  border-color: rgba(2,8,23,.16);
+}
+
+.t-btn-solid{
+  background: #16a34a;
+  color:#fff;
+  border-color: rgba(22,163,74,.45);
+}
+.t-btn-solid:hover{
+  box-shadow: 0 14px 24px rgba(22,163,74,.18);
+}
+
+/* table */
+.tilapia-table-wrap{
+  overflow:auto;
+  border-radius: 14px;
+  border: 1px solid rgba(2,8,23,.08);
+}
+.tilapia-table{
+  width:100%;
+  border-collapse: collapse;
+  min-width: 860px; /* so it looks pro on desktop + scroll on mobile */
+}
+.tilapia-table thead th{
+  text-align:left;
+  font-size:.78rem;
+  letter-spacing:.06em;
+  text-transform: uppercase;
+  color:#64748b;
+  background: #f8fafc;
+  padding: 12px 12px;
+  border-bottom: 1px solid rgba(2,8,23,.08);
+}
+.tilapia-table tbody td{
+  padding: 12px 12px;
+  border-bottom: 1px solid rgba(2,8,23,.06);
+  vertical-align: top;
+  background:#fff;
+}
+.tilapia-table tbody tr:hover td{
+  background: #fbfdff;
+}
+.tilapia-table tbody tr.is-resolved td{
+  opacity: .78;
+}
+
+/* picture cell */
+.t-pic-cell{
+  display:flex;
+  gap:10px;
+  align-items:flex-start;
+}
+.t-thumb{
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid rgba(2,8,23,.10);
+  background:#f8fafc;
+}
+.t-pic-meta{ min-width: 240px; }
+.t-when{
+  font-weight: 900;
+  color:#0b1720;
+  font-size: .88rem;
+}
+.t-file{
+  margin-top:2px;
+  font-size: .78rem;
+  color:#64748b;
+  max-width: 520px;
+  overflow:hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* health pill */
+.t-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-weight: 900;
+  font-size: .85rem;
+  border: 1px solid rgba(2,8,23,.10);
+  background: #f8fafc;
+  color:#0b1720;
+}
+.t-pill-dot{
+  width:8px;height:8px;border-radius:999px;background:#94a3b8;
+  box-shadow: 0 0 0 2px rgba(148,163,184,.18);
+}
+.t-pill.ok{
+  border-color: rgba(22,163,74,.20);
+  background: #ecfdf5;
+  color:#064e3b;
+}
+.t-pill.ok .t-pill-dot{
+  background:#22c55e;
+  box-shadow: 0 0 0 2px rgba(34,197,94,.18);
+}
+.t-pill.bad{
+  border-color: rgba(239,68,68,.22);
+  background: #fef2f2;
+  color:#7f1d1d;
+}
+.t-pill.bad .t-pill-dot{
+  background:#ef4444;
+  box-shadow: 0 0 0 2px rgba(239,68,68,.18);
+}
+
+/* diagnosis badge */
+.t-dx{
+  display:inline-flex;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background:#f8fafc;
+  border: 1px solid rgba(2,8,23,.10);
+  font-weight: 800;
+  color:#0b1720;
+}
+.t-dx.filled{
+  background: #eef7f0;
+  border-color: rgba(22,163,74,.18);
+  color:#0b3b2b;
+}
+
+.t-resolved-at{
+  margin-top: 6px;
+  font-size: .75rem;
+  color:#64748b;
+  font-weight: 700;
+}
+
+/* empty state */
+.tilapia-empty{
+  border: 1px dashed rgba(2,8,23,.14);
+  border-radius: 14px;
+  padding: 18px;
+  background: radial-gradient(600px 300px at -10% -50%, rgba(22,163,74,.06), transparent 60%), #fff;
+}
+.tilapia-empty-title{
+  font-weight: 900;
+  color:#0b1720;
+}
+.tilapia-empty-sub{
+  margin-top: 4px;
+  color:#64748b;
+  font-weight: 600;
+  font-size:.9rem;
+}
+
+/* ===============================
+   AI ACTION — TABLE FRIENDLY
+   =============================== */
+
+.t-actions{
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* AI circle button */
+.t-ai{
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+
+  display: grid;
+  place-items: center;
+
+  background: #f8fafc; /* slate-50 */
+  border: 1px solid #e2e8f0; /* slate-200 */
+  color: #334155; /* slate-700 */
+
+  cursor: pointer;
+  transition:
+    background .15s ease,
+    border-color .15s ease,
+    color .15s ease,
+    transform .12s ease;
+}
+
+.t-ai:hover{
+  background: #eef2f7;      /* subtle hover */
+  border-color: #cbd5e1;    /* slate-300 */
+  color: #0f172a;
+  transform: translateY(-1px);
+}
+
+.t-ai:active{
+  transform: translateY(0);
+}
+
+.t-ai:focus-visible{
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(22,163,74,.18);
+}
+
+/* Icon */
+.t-ai-icon{
+  color: inherit;
+}
+
+/* ===============================
+   TOOLTIP — CLEAN + QUIET
+   =============================== */
+
+.t-ai::after{
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%) translateY(4px);
+
+  background: #0f172a; /* slate-900 */
+  color: #f8fafc;
+
+  font-size: 12px;
+  font-weight: 700;
+
+  padding: 6px 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+
+  opacity: 0;
+  pointer-events: none;
+
+  transition:
+    opacity .15s ease,
+    transform .15s ease;
+}
+
+/* small arrow */
+.t-ai::before{
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 2px);
+  transform: translateX(-50%) translateY(4px);
+
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 6px solid #0f172a;
+
+  opacity: 0;
+  pointer-events: none;
+
+  transition:
+    opacity .15s ease,
+    transform .15s ease;
+}
+
+/* show tooltip */
+.t-ai:hover::after,
+.t-ai:hover::before{
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+

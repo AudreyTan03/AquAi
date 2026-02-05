@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { getGeminiResponse, analyzeRealTimeData } from "../utils/geminiService";
 import "../css/Chatbot.css";
 
@@ -15,7 +15,7 @@ const Typing = () => (
   </span>
 );
 
-const ChatbotModal = () => {
+const ChatbotModal = ({ openSignal }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
@@ -30,43 +30,82 @@ const ChatbotModal = () => {
     const next = !isOpen;
     setIsOpen(next);
     if (next && messages.length === 0) {
-      setMessages([
-        { role: "bot", text: "Good evening! I’m Pishda. How can I help?" }
-      ]);
+      setMessages([{ role: "bot", text: "Good evening! I’m Pishda. How can I help?" }]);
     }
   };
 
   const push = (role, text) => setMessages((p) => [...p, { role, text }]);
 
-  const sendMessage = async (preset) => {
-  const text = typeof preset === "string" ? preset : input;
-  if (!text.trim() || loading) return;
+  // ✅ NEW: handle openSignal coming from TilapiaScreen
+  useEffect(() => {
+    if (!openSignal?.open || !openSignal?.prompt) return;
 
-  push("user", text);
-  setInput("");
-  setLoading(true);
-  push("bot", "__thinking__");
+    // open modal
+    setIsOpen(true);
 
-  try {
-  let reply;
-  const lowerText = text.toLowerCase();
-
-  if (lowerText.includes("analyze latest water quality levels")) {
-    reply = await analyzeRealTimeData();
-  } else if (lowerText.includes("unhealthy") || lowerText.includes("check our database")) {
-    // This now uses the getGeminiResponse logic which includes the health check context
-    reply = await getGeminiResponse(text);
-  } else {
-    reply = await getGeminiResponse(text);
-  }
-
+    // ensure greeting exists
     setMessages((prev) => {
-      const arr = [...prev];
-      const idx = arr.findIndex((m) => m.text === "__thinking__");
-      if (idx !== -1) arr[idx] = { role: "bot", text: reply || "..." };
-      return arr;
+      if (prev.length === 0) {
+        return [{ role: "bot", text: "Good evening! I’m Pishda. How can I help?" }];
+      }
+      return prev;
     });
 
+    const prompt = openSignal.prompt;
+
+    // send prompt automatically
+    setLoading(true);
+    setMessages((prev) => [...prev, { role: "user", text: prompt }, { role: "bot", text: "__thinking__" }]);
+
+    (async () => {
+      try {
+        const reply = await getGeminiResponse(prompt);
+
+        setMessages((prev) => {
+          const arr = [...prev];
+          const idx = arr.findIndex((m) => m.text === "__thinking__");
+          if (idx !== -1) arr[idx] = { role: "bot", text: reply || "..." };
+          return arr;
+        });
+      } catch (err) {
+        console.error(err);
+        setMessages((prev) => {
+          const arr = [...prev];
+          const idx = arr.findIndex((m) => m.text === "__thinking__");
+          if (idx !== -1) arr[idx] = { role: "bot", text: "Hmm, something went wrong. Try again." };
+          return arr;
+        });
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [openSignal?.nonce]); // ✅ nonce makes every click trigger
+
+  const sendMessage = async (preset) => {
+    const text = typeof preset === "string" ? preset : input;
+    if (!text.trim() || loading) return;
+
+    push("user", text);
+    setInput("");
+    setLoading(true);
+    push("bot", "__thinking__");
+
+    try {
+      let reply;
+      const lowerText = text.toLowerCase();
+
+      if (lowerText.includes("analyze latest water quality levels")) {
+        reply = await analyzeRealTimeData();
+      } else {
+        reply = await getGeminiResponse(text);
+      }
+
+      setMessages((prev) => {
+        const arr = [...prev];
+        const idx = arr.findIndex((m) => m.text === "__thinking__");
+        if (idx !== -1) arr[idx] = { role: "bot", text: reply || "..." };
+        return arr;
+      });
     } catch (err) {
       console.error(err);
       setMessages((prev) => {
@@ -87,7 +126,6 @@ const ChatbotModal = () => {
       {isOpen && (
         <div className="chatbot-shell">
           <div className="chatbot-card">
-
             <header className="cb-header">
               <div className="cb-app">
                 <div className="cb-avatar" aria-hidden="true"></div>
@@ -116,22 +154,15 @@ const ChatbotModal = () => {
             <main className="cb-messages">
               {messages.map((m, i) => (
                 <div key={i} className={`cb-row ${m.role}`}>
-                  {m.role === "bot" && (
-                    <div className="cb-mini-avatar" aria-hidden="true"></div>
-                  )}
-<div className={`cb-bubble ${m.role}`}>
-  {m.text === "__thinking__" ? (
-    <Typing />
-  ) : (
-    /* dangerouslySetInnerHTML allows the bold <b> tags 
-        and <a> link tags from Gemini to render as UI elements 
-    */
-    <div 
-      className="cb-html-content"
-      dangerouslySetInnerHTML={{ __html: m.text }} 
-    />
-  )}
-</div>
+                  {m.role === "bot" && <div className="cb-mini-avatar" aria-hidden="true"></div>}
+
+                  <div className={`cb-bubble ${m.role}`}>
+                    {m.text === "__thinking__" ? (
+                      <Typing />
+                    ) : (
+                      <div className="cb-html-content" dangerouslySetInnerHTML={{ __html: m.text }} />
+                    )}
+                  </div>
                 </div>
               ))}
             </main>
@@ -150,7 +181,6 @@ const ChatbotModal = () => {
                 </button>
               </div>
             </footer>
-
           </div>
         </div>
       )}

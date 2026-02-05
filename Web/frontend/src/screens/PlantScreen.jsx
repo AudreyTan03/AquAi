@@ -51,7 +51,7 @@ export default function PlantScreen() {
   return (
     <div className="plant-embed">
       <div className="plant-card">
-        <h1 className="plant-title">Latest Plant Image</h1>
+        {/* <h1 className="plant-title">Latest Plant Image</h1> */}
 
         {error && <p className="error-msg">{error}</p>}
 
