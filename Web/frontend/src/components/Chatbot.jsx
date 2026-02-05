@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect } from "react";
+// Chatbot.jsx
+import React, { useEffect, useMemo, useState } from "react";
 import { getGeminiResponse, analyzeRealTimeData } from "../utils/geminiService";
 import "../css/Chatbot.css";
 
@@ -6,7 +7,7 @@ const QUICK_PROMPTS = [
   "Analyze latest water quality levels",
   "What is kangkong?",
   "How to care for tilapia?",
-  "Best way to grow kangkong?"
+  "Best way to grow kangkong?",
 ];
 
 const Typing = () => (
@@ -15,6 +16,7 @@ const Typing = () => (
   </span>
 );
 
+// ✅ accept openSignal
 const ChatbotModal = ({ openSignal }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([]);
@@ -29,6 +31,7 @@ const ChatbotModal = ({ openSignal }) => {
   const toggleModal = () => {
     const next = !isOpen;
     setIsOpen(next);
+
     if (next && messages.length === 0) {
       setMessages([{ role: "bot", text: "Good evening! I’m Pishda. How can I help?" }]);
     }
@@ -36,56 +39,11 @@ const ChatbotModal = ({ openSignal }) => {
 
   const push = (role, text) => setMessages((p) => [...p, { role, text }]);
 
-  // ✅ NEW: handle openSignal coming from TilapiaScreen
-  useEffect(() => {
-    if (!openSignal?.open || !openSignal?.prompt) return;
+  // ✅ extracted sender so we can call it from useEffect too
+  const sendText = async (text, { silentUser = false } = {}) => {
+    if (!text?.trim() || loading) return;
 
-    // open modal
-    setIsOpen(true);
-
-    // ensure greeting exists
-    setMessages((prev) => {
-      if (prev.length === 0) {
-        return [{ role: "bot", text: "Good evening! I’m Pishda. How can I help?" }];
-      }
-      return prev;
-    });
-
-    const prompt = openSignal.prompt;
-
-    // send prompt automatically
-    setLoading(true);
-    setMessages((prev) => [...prev, { role: "user", text: prompt }, { role: "bot", text: "__thinking__" }]);
-
-    (async () => {
-      try {
-        const reply = await getGeminiResponse(prompt);
-
-        setMessages((prev) => {
-          const arr = [...prev];
-          const idx = arr.findIndex((m) => m.text === "__thinking__");
-          if (idx !== -1) arr[idx] = { role: "bot", text: reply || "..." };
-          return arr;
-        });
-      } catch (err) {
-        console.error(err);
-        setMessages((prev) => {
-          const arr = [...prev];
-          const idx = arr.findIndex((m) => m.text === "__thinking__");
-          if (idx !== -1) arr[idx] = { role: "bot", text: "Hmm, something went wrong. Try again." };
-          return arr;
-        });
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [openSignal?.nonce]); // ✅ nonce makes every click trigger
-
-  const sendMessage = async (preset) => {
-    const text = typeof preset === "string" ? preset : input;
-    if (!text.trim() || loading) return;
-
-    push("user", text);
+    if (!silentUser) push("user", text);
     setInput("");
     setLoading(true);
     push("bot", "__thinking__");
@@ -96,6 +54,8 @@ const ChatbotModal = ({ openSignal }) => {
 
       if (lowerText.includes("analyze latest water quality levels")) {
         reply = await analyzeRealTimeData();
+      } else if (lowerText.includes("unhealthy") || lowerText.includes("check our database")) {
+        reply = await getGeminiResponse(text);
       } else {
         reply = await getGeminiResponse(text);
       }
@@ -119,6 +79,42 @@ const ChatbotModal = ({ openSignal }) => {
     }
   };
 
+  const sendMessage = async (preset) => {
+    const text = typeof preset === "string" ? preset : input;
+    return sendText(text);
+  };
+useEffect(() => {
+  // ✅ do NOT lock background scroll
+  document.body.style.overflow = "";
+  document.body.style.paddingRight = "";
+
+  return () => {
+    document.body.style.overflow = "";
+    document.body.style.paddingRight = "";
+  };
+}, [isOpen]);
+
+
+  // ✅ THIS is what makes your AI button work again
+  useEffect(() => {
+    if (!openSignal?.open || !openSignal?.prompt) return;
+
+    setIsOpen(true);
+
+    setMessages((prev) => {
+      if (prev.length) return prev;
+      return [{ role: "bot", text: "Good evening! I’m Pishda. How can I help?" }];
+    });
+
+    // wait a tick so modal renders before sending
+    const t = setTimeout(() => {
+      sendText(openSignal.prompt);
+    }, 120);
+
+    return () => clearTimeout(t);
+    // nonce ensures it triggers every click
+  }, [openSignal?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <>
       <button className="chatbot-fab" onClick={toggleModal} aria-label="Open assistant">💬</button>
@@ -126,6 +122,7 @@ const ChatbotModal = ({ openSignal }) => {
       {isOpen && (
         <div className="chatbot-shell">
           <div className="chatbot-card">
+
             <header className="cb-header">
               <div className="cb-app">
                 <div className="cb-avatar" aria-hidden="true"></div>
@@ -155,7 +152,6 @@ const ChatbotModal = ({ openSignal }) => {
               {messages.map((m, i) => (
                 <div key={i} className={`cb-row ${m.role}`}>
                   {m.role === "bot" && <div className="cb-mini-avatar" aria-hidden="true"></div>}
-
                   <div className={`cb-bubble ${m.role}`}>
                     {m.text === "__thinking__" ? (
                       <Typing />
@@ -181,6 +177,7 @@ const ChatbotModal = ({ openSignal }) => {
                 </button>
               </div>
             </footer>
+
           </div>
         </div>
       )}

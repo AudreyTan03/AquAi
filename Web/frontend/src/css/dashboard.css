@@ -575,12 +575,12 @@
   color:#0b3b2b;
 }
 
-.t-resolved-at{
+/* .t-resolved-at{
   margin-top: 6px;
   font-size: .75rem;
   color:#64748b;
   font-weight: 700;
-}
+} */
 
 /* empty state */
 .tilapia-empty{

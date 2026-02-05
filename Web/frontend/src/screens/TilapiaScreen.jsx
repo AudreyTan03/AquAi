@@ -130,7 +130,7 @@ export default function TilapiaScreen({ onResult }) {
 
   const pill = (ok) => (
     <span className={`t-pill ${ok ? "ok" : "bad"}`}>
-      <span className="t-pill-dot" aria-hidden="true" />
+      {/* <span className="t-pill-dot" aria-hidden="true" /> */}
       {ok ? "Healthy" : "Unhealthy"}
     </span>
   );
@@ -172,9 +172,9 @@ Provide:
                 {/* <div className="tilapia-sub">{latestFilename ? formatWhen(latestFilename) : "—"}</div> */}
               </div>
 
-              {/* <button className="t-btn t-btn-ghost" onClick={fetchLatestImage} type="button">
+              <button className="t-btn t-btn-ghost" onClick={fetchLatestImage} type="button">
                 Refresh
-              </button> */}
+              </button>
             </div>
 
             {error && <p className="error-msg">{error}</p>}
