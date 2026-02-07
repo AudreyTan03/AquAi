@@ -12,7 +12,7 @@ import InAppToasts from "../components/InAppToasts";
 import TilapiaScreen from "./TilapiaScreen";
 import PlantScreen from "./PlantScreen";
 import AquariumHealth from "../components/AquariumHealth";
-import FeedingTime from "../components/FeedingTime";
+// import FeedingTime from "../components/FeedingTime";
 
 const TANK_DEPTH_CM = 40;
 
@@ -204,7 +204,7 @@ const HomeScreen = () => {
                 <AquariumHealth water_pH={phVal} water_temperature={tempVal} TDS={undefined} />
               </div>
               <div className="top-right">
-                <FeedingTime tilapia_size={tilapia_realtime} />
+                {/* <FeedingTime tilapia_size={tilapia_realtime} /> */}
               </div>
             </section>
 

@@ -393,6 +393,8 @@
   border-radius: 16px;
   box-shadow: 0 1px 2px rgba(2,8,23,.04), 0 10px 22px rgba(2,8,23,.06);
   padding: 14px;
+  display: flex;
+  flex-direction: column;
 }
 
 .tilapia-card-head,
@@ -461,9 +463,27 @@
 
 /* table */
 .tilapia-table-wrap{
-  overflow:auto;
   border-radius: 14px;
   border: 1px solid rgba(2,8,23,.08);
+  max-height: clamp(320px, 48vh, 560px); /* adjust if you want taller */
+  overflow-y: auto;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable both-edges;
+}
+.tilapia-table-wrap{
+  -ms-overflow-style: none; /* IE/Edge legacy */
+  scrollbar-width: none;    /* Firefox */
+}
+/* .tilapia-table-wrap::-webkit-scrollbar{
+  width: 0;
+  height: 0;
+} */
+
+.tilapia-table-wrap{
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 14px), transparent);
 }
 .tilapia-table{
   width:100%;
@@ -599,6 +619,7 @@
   font-weight: 600;
   font-size:.9rem;
 }
+
 
 /* ===============================
    AI ACTION — TABLE FRIENDLY

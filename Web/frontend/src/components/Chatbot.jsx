@@ -1,4 +1,3 @@
-// Chatbot.jsx
 import React, { useEffect, useMemo, useState } from "react";
 import { getGeminiResponse, analyzeRealTimeData } from "../utils/geminiService";
 import "../css/Chatbot.css";
@@ -16,17 +15,11 @@ const Typing = () => (
   </span>
 );
 
-// ✅ accept openSignal
 const ChatbotModal = ({ openSignal }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-
-  const openedFirstTime = useMemo(
-    () => isOpen && messages.length === 0,
-    [isOpen, messages.length]
-  );
 
   const toggleModal = () => {
     const next = !isOpen;
@@ -39,7 +32,6 @@ const ChatbotModal = ({ openSignal }) => {
 
   const push = (role, text) => setMessages((p) => [...p, { role, text }]);
 
-  // ✅ extracted sender so we can call it from useEffect too
   const sendText = async (text, { silentUser = false } = {}) => {
     if (!text?.trim() || loading) return;
 
@@ -54,8 +46,6 @@ const ChatbotModal = ({ openSignal }) => {
 
       if (lowerText.includes("analyze latest water quality levels")) {
         reply = await analyzeRealTimeData();
-      } else if (lowerText.includes("unhealthy") || lowerText.includes("check our database")) {
-        reply = await getGeminiResponse(text);
       } else {
         reply = await getGeminiResponse(text);
       }
@@ -83,49 +73,52 @@ const ChatbotModal = ({ openSignal }) => {
     const text = typeof preset === "string" ? preset : input;
     return sendText(text);
   };
-useEffect(() => {
-  // ✅ do NOT lock background scroll
-  document.body.style.overflow = "";
-  document.body.style.paddingRight = "";
 
-  return () => {
+  useEffect(() => {
     document.body.style.overflow = "";
-    document.body.style.paddingRight = "";
-  };
-}, [isOpen]);
+    return () => { document.body.style.overflow = ""; };
+  }, [isOpen]);
 
-
-  // ✅ THIS is what makes your AI button work again
   useEffect(() => {
     if (!openSignal?.open || !openSignal?.prompt) return;
 
     setIsOpen(true);
-
     setMessages((prev) => {
       if (prev.length) return prev;
       return [{ role: "bot", text: "Good evening! I’m Pishda. How can I help?" }];
     });
 
-    // wait a tick so modal renders before sending
     const t = setTimeout(() => {
       sendText(openSignal.prompt);
     }, 120);
 
     return () => clearTimeout(t);
-    // nonce ensures it triggers every click
-  }, [openSignal?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [openSignal?.nonce]);
 
   return (
     <>
-      <button className="chatbot-fab" onClick={toggleModal} aria-label="Open assistant">💬</button>
+      {/* Updated FAB with chatbot.png */}
+      <button className="chatbot-fab" onClick={toggleModal} aria-label="Open assistant">
+        <img 
+          src="/chatbot.png" 
+          alt="Pishda" 
+          style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} 
+        />
+      </button>
 
       {isOpen && (
         <div className="chatbot-shell">
           <div className="chatbot-card">
-
+            
             <header className="cb-header">
               <div className="cb-app">
-                <div className="cb-avatar" aria-hidden="true"></div>
+                {/* Updated Header Avatar with chatbot.png */}
+                <img 
+                  src="/chatbot.png" 
+                  className="cb-avatar" 
+                  alt="Avatar" 
+                  style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }}
+                />
                 <div className="cb-meta">
                   <div className="cb-title">Pishda</div>
                   <div className="cb-sub">Online</div>
@@ -144,14 +137,21 @@ useEffect(() => {
                 {QUICK_PROMPTS.slice(0, 2).map((p) => (
                   <button key={p} className="cb-chip" onClick={() => sendMessage(p)}>{p}</button>
                 ))}
-                <button className="cb-refresh" onClick={() => {}}>↻ Refresh prompts</button>
               </div>
             </div>
 
             <main className="cb-messages">
               {messages.map((m, i) => (
                 <div key={i} className={`cb-row ${m.role}`}>
-                  {m.role === "bot" && <div className="cb-mini-avatar" aria-hidden="true"></div>}
+                  {/* Updated Mini Avatar in Message Row */}
+                  {m.role === "bot" && (
+                    <img 
+                      src="/chatbot.png" 
+                      className="cb-mini-avatar" 
+                      alt="Bot" 
+                      style={{ width: '30px', height: '30px', borderRadius: '50%', marginRight: '8px' }}
+                    />
+                  )}
                   <div className={`cb-bubble ${m.role}`}>
                     {m.text === "__thinking__" ? (
                       <Typing />
