@@ -183,8 +183,8 @@ const HomeScreen = () => {
   }, [plantDetectionSummary]);
 
   const waterLevelRange =
-    waterLevelUnit === "%"
-      ? { min: 0, max: 100, healthyMin: 60, healthyMax: 95, unit: " %" }
+    waterLevelUnit === "cm"
+      ? { min: 0, max: 100, healthyMin: 60, healthyMax: 95, unit: " cm" }
       : { min: 0, max: TANK_DEPTH_CM || 50, healthyMin: (TANK_DEPTH_CM || 50) * 0.6, healthyMax: (TANK_DEPTH_CM || 50) * 0.95, unit: " cm" };
 
   return (
@@ -220,7 +220,7 @@ const HomeScreen = () => {
                     <p className={`metric-value ${statusClass(phStatus)}`}>{phVal ?? "-"}</p>
                     {predPhNum != null && (
                       <div className="prediction">
-                        <span className="label">Next 15 min:</span>
+                        <span className="label">Next 1 min:</span>
                         <strong>{predPhNum.toFixed(2)}</strong>
                       </div>
                     )}
@@ -246,9 +246,9 @@ const HomeScreen = () => {
                     </p>
                     {predLevelNum != null && (
                       <div className="prediction">
-                        <span className="label">Next 15 min:</span>
+                        <span className="label">Next 1 min:</span>
                         <strong>
-                          {predLevelNum.toFixed(waterLevelUnit === "%" ? 0 : 1)}
+                          {predLevelNum.toFixed(waterLevelUnit === "cm" ? 0 : 1)}
                           {waterLevelRange.unit}
                         </strong>
                       </div>
@@ -279,7 +279,7 @@ const HomeScreen = () => {
                     </p>
                     {predTempNum != null && (
                       <div className="prediction">
-                        <span className="label">Next 15 min:</span>
+                        <span className="label">Next 1 min:</span>
                         <strong>{predTempNum.toFixed(2)} °C</strong>
                       </div>
                     )}
@@ -301,7 +301,7 @@ const HomeScreen = () => {
                     </p>
                     {predAmmoniaNum != null && (
                       <div className="prediction">
-                        <span className="label">Next 15 min:</span>
+                        <span className="label">Next 1 min:</span>
                         <strong>{predAmmoniaNum.toFixed(2)} ppm</strong>
                       </div>
                     )}
@@ -368,6 +368,7 @@ const HomeScreen = () => {
               <h3 className="text-black">Plant Health Detection</h3>
               <PlantScreen onResult={setPlantDetectionSummary} />
             </section>
+            
 
             <Charts />
           </div>
