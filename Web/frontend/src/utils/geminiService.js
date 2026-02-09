@@ -1,32 +1,36 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { supabase } from "../config/supabase";
 
-// Initialize Gemini with your API Key
 const genAI = new GoogleGenerativeAI(import.meta.env.VITE_GEMINI_API_KEY);
 const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
-/**
- * Strict System Prompt for Pishda
- */
 const SYSTEM_PROMPT = `
 You are Pishda, the AI assistant for an Aquaponics Thesis System (Nile Tilapia and Kangkong).
+
 STRICT FORMATTING RULES:
 1. NO MARKDOWN: Never use asterisks (*) or dashes (-) for formatting.
 2. BOLDING: Use only <b>bold text</b> for emphasis, titles, or scientific names.
 3. LISTS: Use <ul> and <li> for all bullet points.
 4. CITATIONS: Every biological claim must have a hyperlinked citation: [<a href="URL" target="_blank">1</a>].
 5. SCOPE: Only answer questions related to this specific aquaponics system. Decline all other topics politely.
-6. CONTEXT: Maintain the conversation history to resolve pronouns like "it", "that", or "them" correctly.
-7. DATABASE ACCESS: You have full access to current and historical sensor logs and fish health records.
-8. SOURCES: Always list your sources at the bottom with <b>Sources:</b> followed by clickable links.
+6. SOURCES: Always list your sources at the bottom with <b>Sources:</b> followed by clickable links.
+
+DATABASE TABLES YOU HAVE ACCESS TO:
+- sensor_logs (id, timestamp, ph, temperature_probe, ammonia, water_level)
+- tilapia_detections (id, created_at, healthy_fish, bacterial_aeromonas_disease, streptococcus, tilv, status)
+- plant_detections (id, created_at, healthy_count, unhealthy_count, status)
+- predictions (id, predicted_temperature_probe, predicted_ph, predicted_ammonia, predicted_water_level)
+- control_commands (id, device_id, command, status, created_at)
+
+IMPORTANT: You always receive current data in the [CONTEXT] block. Use this data to answer questions.
+
+CRITICAL FISH HEALTH RULE:
+Total unhealthy fish = bacterial_aeromonas_disease + streptococcus + tilv
+If Unhealthy count > 0, there ARE unhealthy fish. Report which specific diseases are detected.
 `;
 
-// Per-session chat history managed by the service
 let activeChat = null;
 
-/**
- * Ensures a chat session exists and manages the history limit to prevent memory errors.
- */
 const getChatSession = () => {
   if (!activeChat) {
     activeChat = model.startChat({
@@ -44,92 +48,187 @@ export function resetChatHistory() {
   activeChat = null;
 }
 
-/**
- * Database Fetchers
- */
-export async function getWaterData() {
-  const { data, error } = await supabase
-    .from('sensor_logs')
-    .select('*')
-    .order('timestamp', { ascending: false })
-    .limit(1)
-    .single();
-  return error ? null : data;
+function needsConversationHistory(query) {
+  const lower = query.toLowerCase().trim();
+  const hasPronouns = /\b(it|that|those|these|them|its|this)\b/.test(lower);
+  const hasFollowUp = /\b(why|how about|what about|more|again|also|too)\b/.test(lower);
+  const lacksSubject = !/(tilapia|fish|kangkong|plant|water|ph|ammonia|temperature|sensor)/i.test(query);
+  const needsHistory = /(past|history|week|trend|change|compare|before|previous|last time)/i.test(lower);
+  return (hasPronouns && lacksSubject) || (hasFollowUp && lacksSubject) || needsHistory;
 }
 
-export async function getHistoricalWaterData(limit = 10) {
+export async function getCurrentSensorData() {
   const { data, error } = await supabase
     .from('sensor_logs')
     .select('*')
-    .order('timestamp', { ascending: false })
-    .limit(limit);
+    .order('id', { ascending: false })
+    .limit(1);
+  
+  if (error || !data || data.length === 0) return null;
+  return data[0];
+}
+
+export async function getHistoricalSensorData(hours = 168) {
+  const { data, error } = await supabase
+    .from('sensor_logs')
+    .select('*')
+    .order('id', { ascending: false })
+    .limit(hours);
   return error ? [] : data;
 }
 
-export async function getLatestDiagnosis() {
+export async function getLatestFishHealth() {
   const { data, error } = await supabase
-    .from('tilapia_images')
-    .select('diagnosis, filename')
-    .eq('status', 'unresolved')
-    .eq('detected_class', 'unhealthy')
-    .order('captured_at', { ascending: false })
-    .limit(1)
-    .single();
-  return error ? null : data;
+    .from('tilapia_detections')
+    .select('*')
+    .eq('status', 'pending');
+  
+  if (error || !data || data.length === 0) return null;
+  
+  let totalHealthy = 0;
+  let totalAeromonas = 0;
+  let totalStreptococcus = 0;
+  let totalTilv = 0;
+  
+  for (const record of data) {
+    totalHealthy += (record.healthy_fish || 0);
+    totalAeromonas += (record.bacterial_aeromonas_disease || 0);
+    totalStreptococcus += (record.streptococcus || 0);
+    totalTilv += (record.tilv || 0);
+  }
+  
+  const unhealthyCount = totalAeromonas + totalStreptococcus + totalTilv;
+  
+  return {
+    healthy_fish: totalHealthy,
+    bacterial_aeromonas_disease: totalAeromonas,
+    streptococcus: totalStreptococcus,
+    tilv: totalTilv,
+    unhealthy_fish: unhealthyCount,
+    total_detected: totalHealthy + unhealthyCount
+  };
 }
 
-/**
- * Main chat handler with per-session context support.
- */
+export async function getLatestPlantHealth() {
+  const { data, error } = await supabase
+    .from('plant_detections')
+    .select('*')
+    .eq('status', 'pending');
+  
+  if (error || !data || data.length === 0) return null;
+  
+  let totalHealthy = 0;
+  let totalUnhealthy = 0;
+  
+  for (const record of data) {
+    totalHealthy += (record.healthy_count || 0);
+    totalUnhealthy += (record.unhealthy_count || 0);
+  }
+  
+  return {
+    healthy_count: totalHealthy,
+    unhealthy_count: totalUnhealthy
+  };
+}
+
 export async function getGeminiResponse(userPrompt) {
   try {
-    const lower = userPrompt.toLowerCase();
     const chat = getChatSession();
-
-    // Context Injection: Proactively fetch data to keep the AI grounded
-    const diagnosis = await getLatestDiagnosis();
-    const currentSensors = await getWaterData();
-    let historyData = null;
-
-    if (lower.includes("past") || lower.includes("week") || lower.includes("history")) {
-      historyData = await getHistoricalWaterData(7);
+    const lower = userPrompt.toLowerCase();
+    let dbContext = "";
+    
+    const needsSensorData = /(water|ph|ammonia|temperature|temp|sensor|level|current|quality|analyze|status|latest)/i.test(userPrompt);
+    const needsFishData = /(fish|tilapia|unhealthy.*fish|healthy.*fish|analyze|status|latest)/i.test(userPrompt);
+    const needsPlantData = /(plant|kangkong|vegetable|crop|leaf|unhealthy.*plant|healthy.*plant|analyze|status|latest)/i.test(userPrompt);
+    
+    if (needsSensorData) {
+      const currentSensors = await getCurrentSensorData();
+      if (currentSensors) {
+        dbContext += `[CURRENT SENSORS: pH ${currentSensors.ph}, Temperature ${currentSensors.temperature_probe}°C, Ammonia ${currentSensors.ammonia} mg/L, Water Level ${currentSensors.water_level}] `;
+      }
     }
 
-    let dbContext = "[SYSTEM CONTEXT: ";
-    if (diagnosis) dbContext += `Current Health Alert: <b>${diagnosis.diagnosis}</b>. `;
-    if (currentSensors) dbContext += `Latest Sensors: pH ${currentSensors.ph}, Temp ${currentSensors.temperature_probe}°C, Ammonia ${currentSensors.ammonia} mg/L. `;
-    if (historyData) dbContext += `Recent History: ${JSON.stringify(historyData)}. `;
-    dbContext += "Refer to this data to answer accurately and resolve pronouns.]";
+    if (needsFishData) {
+      const fishHealth = await getLatestFishHealth();
+      if (fishHealth) {
+        const unhealthyTotal = fishHealth.unhealthy_fish;
+        dbContext += `[FISH DETECTION: Total Detected: ${fishHealth.total_detected}, Healthy: ${fishHealth.healthy_fish}, Unhealthy: ${unhealthyTotal}, Disease Breakdown: (Aeromonas: ${fishHealth.bacterial_aeromonas_disease}, Streptococcus: ${fishHealth.streptococcus}, TILV: ${fishHealth.tilv})] `;
+      }
+    }
 
-    const turnInstruction = `${SYSTEM_PROMPT}\n\n${dbContext}\n\nUser: ${userPrompt}\n\nAssistant (HTML Only):`;
+    if (needsPlantData) {
+      const plantHealth = await getLatestPlantHealth();
+      if (plantHealth) {
+        dbContext += `[PLANT STATUS: Healthy ${plantHealth.healthy_count}, Unhealthy ${plantHealth.unhealthy_count}] `;
+      }
+    }
 
-    const result = await chat.sendMessage(turnInstruction);
+    if (/(past|history|week|trend|change|compare|last|previous)/i.test(lower)) {
+      const historyData = await getHistoricalSensorData(48);
+      if (historyData.length > 0) {
+        dbContext += `[HISTORICAL DATA (${historyData.length} records): Available for trend analysis] `;
+      }
+    }
+
+    let conversationContext = "";
+    if (needsConversationHistory(userPrompt)) {
+      conversationContext = "\n[NOTE: User query contains pronouns or follow-up phrases. Use conversation history to resolve references.]";
+    }
+
+    const fullPrompt = `${SYSTEM_PROMPT}\n\n${dbContext}${conversationContext}\n\nUser: ${userPrompt}\n\nAssistant (HTML Only):`;
+
+    const result = await chat.sendMessage(fullPrompt);
     return result.response.text().replace(/```html|```/g, "").trim();
 
   } catch (error) {
     console.error("Gemini Session Error:", error);
-    resetChatHistory(); // Reset session so the next attempt starts fresh
+    
+    if (error.message?.includes("quota") || error.message?.includes("429")) {
+      return "<p>I've reached my daily request limit. Please try again tomorrow or upgrade your API plan. You can check your usage at <a href='https://ai.dev/rate-limit' target='_blank'>ai.dev/rate-limit</a>.</p>";
+    }
+    
+    resetChatHistory();
     return "I had a bit of a memory lapse. I've reset our conversation—could you please repeat your question?";
   }
 }
 
-/**
- * Analysis for specific UI triggers.
- */
 export async function analyzeRealTimeData() {
   try {
-    const sensor = await getWaterData();
-    const health = await getLatestDiagnosis();
+    const sensor = await getCurrentSensorData();
+    const fishHealth = await getLatestFishHealth();
+    const plantHealth = await getLatestPlantHealth();
+
+    const unhealthyFish = fishHealth?.unhealthy_fish || 0;
+
+    const sensorInfo = sensor 
+      ? `pH ${sensor.ph}, Temp ${sensor.temperature_probe}°C, Ammonia ${sensor.ammonia} mg/L, Water Level ${sensor.water_level}`
+      : "No sensor data available";
+
+    const fishInfo = fishHealth
+      ? `Total ${fishHealth.total_detected}, Healthy ${fishHealth.healthy_fish}, Unhealthy ${unhealthyFish} (Aeromonas: ${fishHealth.bacterial_aeromonas_disease}, Streptococcus: ${fishHealth.streptococcus}, TILV: ${fishHealth.tilv})`
+      : "No fish detection data available";
+
+    const plantInfo = plantHealth
+      ? `Healthy ${plantHealth.healthy_count}, Unhealthy ${plantHealth.unhealthy_count}`
+      : "No plant detection data available";
 
     const context = `
-      Status: pH ${sensor?.ph}, Temp ${sensor?.temperature_probe}°C, Ammonia ${sensor?.ammonia} mg/L.
-      Active Alert: ${health ? `<b>${health.diagnosis}</b>` : "None"}.
+      <b>Water Quality:</b> ${sensorInfo}
+      <b>Fish Health:</b> ${fishInfo}
+      <b>Plant Health:</b> ${plantInfo}
     `;
 
-    const prompt = `${SYSTEM_PROMPT}\n\nCONTEXT: ${context}\n\nTask: Analyze status for Nile Tilapia and Kangkong. Provide cited treatment in HTML.`;
+    const prompt = `${SYSTEM_PROMPT}\n\nCONTEXT: ${context}\n\nTask: Provide a brief analysis of the aquaponics system status for Nile Tilapia and Kangkong. Include actionable recommendations if issues detected. Use HTML formatting with citations.`;
+    
     const result = await model.generateContent(prompt);
     return result.response.text().replace(/```html|```/g, "").trim();
   } catch (error) {
-    return "I am currently unable to analyze the real-time data.";
+    console.error("Analysis Error:", error);
+    
+    if (error.message?.includes("quota") || error.message?.includes("429")) {
+      return "<p>API quota exceeded. Daily limit reached (20 requests/day on free tier). Please try again tomorrow or upgrade your plan at <a href='https://ai.google.dev/pricing' target='_blank'>Google AI Pricing</a>.</p>";
+    }
+    
+    return `<p>Analysis error occurred. Please try again later.</p>`;
   }
 }

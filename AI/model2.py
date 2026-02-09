@@ -62,35 +62,45 @@ def train_and_evaluate():
     y_pred_scaled = model.predict(X_val)
 
     # INVERSE TRANSFORM
-    # We must convert the 0-1 scaled values back to real units (pH, Temp, etc.)
     y_val_real = scaler.inverse_transform(y_val)
     y_pred_real = scaler.inverse_transform(y_pred_scaled)
 
-    # Calculate Global Metrics
+    # --- NEW: Accuracy Calculation Function ---
+    def calculate_accuracy(y_true, y_pred, tolerance=0.05):
+        """Calculates % of predictions within a % tolerance of actual value"""
+        # Avoid division by zero by adding a tiny epsilon
+        diff = np.abs((y_true - y_pred) / (y_true + 1e-7))
+        accuracy = np.mean(diff <= tolerance) * 100
+        return accuracy
+
+    # Calculate Global Metrics (Keeping your originals + adding R2/Accuracy)
     mse = mean_squared_error(y_val_real, y_pred_real)
     rmse = np.sqrt(mse)
     mae = mean_absolute_error(y_val_real, y_pred_real)
     r2 = r2_score(y_val_real, y_pred_real)
+    accuracy_10pct = calculate_accuracy(y_val_real, y_pred_real, tolerance=0.10)
 
     print(f"\n--- 🌎 Overall Model Performance ---")
+    print(f"Accuracy (within 10% margin):  {accuracy_10pct:.2f}%")
+    print(f"R² Score (Accuracy fit):       {r2:.4f}")
     print(f"RMSE (Root Mean Square Error): {rmse:.4f}")
     print(f"MAE  (Mean Absolute Error):    {mae:.4f}")
-    print(f"R² Score (Accuracy fit):       {r2:.4f}")
 
     # Calculate Metrics Per Feature
-    # features order based on your preprocessing: ['temperature_probe', 'ph', 'ammonia', 'water_level']
     feature_names = ['Temp', 'pH', 'Ammonia', 'Level']
     
     print(f"\n--- 🔬 Performance by Sensor ---")
     for i, name in enumerate(feature_names):
-        # Slice the specific column for all rows
         real_vals = y_val_real[:, i]
         pred_vals = y_pred_real[:, i]
         
+        f_mse = mean_squared_error(real_vals, pred_vals)
+        f_rmse = np.sqrt(f_mse)
         f_mae = mean_absolute_error(real_vals, pred_vals)
-        f_rmse = np.sqrt(mean_squared_error(real_vals, pred_vals))
+        # Sensor-specific accuracy (within 5% margin)
+        f_acc = calculate_accuracy(real_vals, pred_vals, tolerance=0.05)
         
-        print(f"Sensor: {name:<10} | MAE: {f_mae:.4f} | RMSE: {f_rmse:.4f}")
+        print(f"Sensor: {name:<10} | Acc (5%): {f_acc:>6.2f}% | MAE: {f_mae:.4f} | RMSE: {f_rmse:.4f}")
 
 if __name__ == "__main__":
     train_and_evaluate()
