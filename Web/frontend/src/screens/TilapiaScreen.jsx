@@ -4,6 +4,7 @@ import { ref, listAll, getDownloadURL } from "firebase/storage";
 import { storage } from "../config/firebase";
 import ChatbotModal from "../components/Chatbot"; // adjust if needed
 import { Bot } from "lucide-react";
+import { processTilapiaImage } from "../utils/uploadTilapia";
 
 export default function TilapiaScreen({ onResult }) {
   const [latestImageUrl, setLatestImageUrl] = useState(null);
@@ -25,7 +26,7 @@ export default function TilapiaScreen({ onResult }) {
   // filename example: tilapia_2026-02-05_22-27-35.jpg
   const extractTimestamp = (filename) => {
     const match = filename.match(
-      /tilapia_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/
+      /tilapia_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/,
     );
     if (!match) return 0;
     const date = match[1];
@@ -35,7 +36,7 @@ export default function TilapiaScreen({ onResult }) {
 
   const formatWhen = (filename) => {
     const match = filename?.match(
-      /tilapia_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/
+      /tilapia_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/,
     );
     if (!match) return "—";
     const date = match[1];
@@ -51,14 +52,22 @@ export default function TilapiaScreen({ onResult }) {
   const toggleResolved = (id) => {
     const next = logs.map((l) =>
       l.id === id
-        ? { ...l, resolved: !l.resolved, resolvedAt: !l.resolved ? Date.now() : null }
-        : l
+        ? {
+            ...l,
+            resolved: !l.resolved,
+            resolvedAt: !l.resolved ? Date.now() : null,
+          }
+        : l,
     );
     saveLogs(next);
 
     const latestUnresolved = next.find((x) => !x.resolved);
     if (onResult) {
-      onResult(latestUnresolved ? { diagnosis: latestUnresolved.diagnosis, size: "—" } : null);
+      onResult(
+        latestUnresolved
+          ? { diagnosis: latestUnresolved.diagnosis, size: "—" }
+          : null,
+      );
     }
   };
 
@@ -88,7 +97,7 @@ export default function TilapiaScreen({ onResult }) {
 
       if (onResult) onResult({ diagnosis, size: "—" });
     },
-    [logs, onResult]
+    [logs, onResult],
   );
 
   const fetchLatestImage = useCallback(async () => {
@@ -157,12 +166,38 @@ Provide:
     setChatbotOpenSignal({ open: true, prompt, nonce: Date.now() });
   };
 
+  const handleTilapiaUpload = async (event, addLogIfNew, setError) => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    try {
+      const result = await processTilapiaImage(file);
+      addLogIfNew(result.imageUrl, result.filename);
+    } catch (err) {
+      console.error(err);
+      setError("Failed to process tilapia image.");
+    }
+  };
+
   return (
     <>
       {/* ✅ mount chatbot here so Tilapia screen can open it */}
       <ChatbotModal openSignal={chatbotOpenSignal} />
 
       <div className="tilapia-wrap">
+        <div className="t-upload-wrapper">
+          <label className="t-btn t-btn-solid" htmlFor="tilapia-upload">
+            Upload Tilapia Image
+          </label>
+          <input
+            id="tilapia-upload"
+            type="file"
+            accept="image/*"
+            onChange={(e) => handleTilapiaUpload(e, addLogIfNew, setError)}
+            style={{ display: "none" }}
+          />
+        </div>
+
         {/* Top: Latest Image */}
         <div className="tilapia-top">
           <div className="tilapia-card">
@@ -172,7 +207,11 @@ Provide:
                 {/* <div className="tilapia-sub">{latestFilename ? formatWhen(latestFilename) : "—"}</div> */}
               </div>
 
-              <button className="t-btn t-btn-ghost" onClick={fetchLatestImage} type="button">
+              <button
+                className="t-btn t-btn-ghost"
+                onClick={fetchLatestImage}
+                type="button"
+              >
                 Refresh
               </button>
             </div>
@@ -199,7 +238,9 @@ Provide:
           <div className="tilapia-logs-head">
             <div>
               <div className="tilapia-h">Tilapia Logs</div>
-              <div className="tilapia-sub">Picture • Health • Diagnosis • Resolved</div>
+              <div className="tilapia-sub">
+                Picture • Health • Diagnosis • Resolved
+              </div>
             </div>
 
             <div className="tilapia-logs-actions">
@@ -220,7 +261,9 @@ Provide:
           {logs.length === 0 ? (
             <div className="tilapia-empty">
               <div className="tilapia-empty-title">No logs yet</div>
-              <div className="tilapia-empty-sub">Once new images appear in Storage, they’ll auto-log here.</div>
+              <div className="tilapia-empty-sub">
+                Once new images appear in Storage, they’ll auto-log here.
+              </div>
             </div>
           ) : (
             <div className="tilapia-table-wrap">
@@ -236,10 +279,18 @@ Provide:
 
                 <tbody>
                   {logs.map((row) => (
-                    <tr key={row.id} className={row.resolved ? "is-resolved" : ""}>
+                    <tr
+                      key={row.id}
+                      className={row.resolved ? "is-resolved" : ""}
+                    >
                       <td>
                         <div className="t-pic-cell">
-                          <img src={row.imageUrl} alt={row.filename} className="t-thumb" loading="lazy" />
+                          <img
+                            src={row.imageUrl}
+                            alt={row.filename}
+                            className="t-thumb"
+                            loading="lazy"
+                          />
                           <div className="t-pic-meta">
                             <div className="t-when">{row.when}</div>
                             <div className="t-file">{row.filename}</div>
@@ -250,7 +301,9 @@ Provide:
                       <td>{pill(!row.unhealthy)}</td>
 
                       <td>
-                        <span className={`t-dx ${row.diagnosis !== "Pending" ? "filled" : ""}`}>
+                        <span
+                          className={`t-dx ${row.diagnosis !== "Pending" ? "filled" : ""}`}
+                        >
                           {row.diagnosis}
                         </span>
                       </td>
@@ -273,13 +326,18 @@ Provide:
                             data-tip="Ask AI"
                             onClick={() => openChatForRow(row)}
                           >
-                            <Bot size={16} strokeWidth={2.2} className="t-ai-icon" />
-
+                            <Bot
+                              size={16}
+                              strokeWidth={2.2}
+                              className="t-ai-icon"
+                            />
                           </button>
                         </div>
 
                         {row.resolvedAt ? (
-                          <div className="t-resolved-at">{new Date(row.resolvedAt).toLocaleString()}</div>
+                          <div className="t-resolved-at">
+                            {new Date(row.resolvedAt).toLocaleString()}
+                          </div>
                         ) : null}
                       </td>
                     </tr>

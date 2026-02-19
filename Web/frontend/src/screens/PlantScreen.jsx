@@ -2,8 +2,9 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { ref, listAll, getDownloadURL } from "firebase/storage";
 import { storage } from "../config/firebase";
-import ChatbotModal from "../components/Chatbot"; 
+import ChatbotModal from "../components/Chatbot";
 import { Bot } from "lucide-react";
+import { processPlantImage } from "../utils/uploadPlant";
 
 export default function PlantScreen({ onResult }) {
   const [latestImageUrl, setLatestImageUrl] = useState(null);
@@ -21,7 +22,9 @@ export default function PlantScreen({ onResult }) {
   });
 
   const extractTimestamp = (filename) => {
-    const match = filename?.match(/plant_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/);
+    const match = filename?.match(
+      /plant_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/,
+    );
     if (!match) return 0;
     const date = match[1];
     const time = match[2].replace(/-/g, ":");
@@ -29,7 +32,9 @@ export default function PlantScreen({ onResult }) {
   };
 
   const formatWhen = (filename) => {
-    const match = filename?.match(/plant_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/);
+    const match = filename?.match(
+      /plant_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/,
+    );
     if (!match) return "—";
     return `${match[1]} ${match[2].replace(/-/g, ":")}`;
   };
@@ -42,8 +47,12 @@ export default function PlantScreen({ onResult }) {
   const toggleResolved = (id) => {
     const next = logs.map((l) =>
       l.id === id
-        ? { ...l, resolved: !l.resolved, resolvedAt: !l.resolved ? Date.now() : null }
-        : l
+        ? {
+            ...l,
+            resolved: !l.resolved,
+            resolvedAt: !l.resolved ? Date.now() : null,
+          }
+        : l,
     );
     saveLogs(next);
 
@@ -76,7 +85,7 @@ export default function PlantScreen({ onResult }) {
 
       if (onResult) onResult({ health });
     },
-    [logs, onResult]
+    [logs, onResult],
   );
 
   const fetchLatestImage = useCallback(async () => {
@@ -130,29 +139,69 @@ Provide:
     setChatbotOpenSignal({ open: true, prompt, nonce: Date.now() });
   };
 
+  const handleUpload = async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    setError(null);
+
+    try {
+      const result = await processPlantImage(file);
+
+      // Add to frontend log
+      addLogIfNew(result.imageUrl, result.filename, result.health);
+      console.log("Upload successful:", result);
+    } catch (err) {
+      console.error("Upload failed:", err);
+      setError("Upload failed");
+    }
+  };
+
   return (
     <>
       <ChatbotModal openSignal={chatbotOpenSignal} />
 
       <div className="tilapia-wrap">
+        <div className="t-upload-wrapper">
+          <label className="t-btn t-btn-solid" htmlFor="plant-upload">
+            Upload Plant Image
+          </label>
+          <input
+            id="plant-upload"
+            type="file"
+            accept="image/*"
+            onChange={handleUpload}
+            style={{ display: "none" }}
+          />
+        </div>
         {/* Latest Image */}
         <div className="tilapia-card">
           <div className="tilapia-card-head">
             <div>
               <div className="tilapia-h">Latest Plant Capture</div>
               <div className="tilapia-sub">
-                {latestFilename ? formatWhen(latestFilename) : "No recent images"}
+                {latestFilename
+                  ? formatWhen(latestFilename)
+                  : "No recent images"}
               </div>
             </div>
-            <button className="t-btn t-btn-ghost" onClick={fetchLatestImage}>Refresh</button>
+            <button className="t-btn t-btn-ghost" onClick={fetchLatestImage}>
+              Refresh
+            </button>
           </div>
 
           {error && <p className="error-msg">{error}</p>}
           {latestImageUrl ? (
             <div className="tilapia-img-wrap">
-              <img src={latestImageUrl} alt="Latest Plant" className="tilapia-latest-img tilapia-latest-img--compact" />
+              <img
+                src={latestImageUrl}
+                alt="Latest Plant"
+                className="tilapia-latest-img tilapia-latest-img--compact"
+              />
             </div>
-          ) : <p className="muted">Fetching latest image...</p>}
+          ) : (
+            <p className="muted">Fetching latest image...</p>
+          )}
         </div>
 
         {/* Logs Table */}
@@ -162,7 +211,14 @@ Provide:
               <div className="tilapia-h">Plant Health Logs</div>
               <div className="tilapia-sub">Picture • Status • Resolved</div>
             </div>
-            <button className="t-btn t-btn-ghost" onClick={() => { localStorage.removeItem("plantLogs"); setLogs([]); if (onResult) onResult(null); }}>
+            <button
+              className="t-btn t-btn-ghost"
+              onClick={() => {
+                localStorage.removeItem("plantLogs");
+                setLogs([]);
+                if (onResult) onResult(null);
+              }}
+            >
               Clear
             </button>
           </div>
@@ -170,7 +226,9 @@ Provide:
           {logs.length === 0 ? (
             <div className="tilapia-empty">
               <div className="tilapia-empty-title">No logs yet</div>
-              <div className="tilapia-empty-sub">New plant images will auto-log here.</div>
+              <div className="tilapia-empty-sub">
+                New plant images will auto-log here.
+              </div>
             </div>
           ) : (
             <div className="tilapia-table-wrap">
@@ -184,10 +242,17 @@ Provide:
                 </thead>
                 <tbody>
                   {logs.map((row) => (
-                    <tr key={row.id} className={row.resolved ? "is-resolved" : ""}>
+                    <tr
+                      key={row.id}
+                      className={row.resolved ? "is-resolved" : ""}
+                    >
                       <td>
                         <div className="t-pic-cell">
-                          <img src={row.imageUrl} alt={row.filename} className="t-thumb" />
+                          <img
+                            src={row.imageUrl}
+                            alt={row.filename}
+                            className="t-thumb"
+                          />
                           <div className="t-pic-meta">
                             <div className="t-when">{row.when}</div>
                             <div className="t-file">{row.filename}</div>
@@ -195,7 +260,9 @@ Provide:
                         </div>
                       </td>
                       <td>
-                        <span className={`t-pill ${row.health === "Healthy" ? "ok" : "bad"}`}>
+                        <span
+                          className={`t-pill ${row.health === "Healthy" ? "ok" : "bad"}`}
+                        >
                           {row.health}
                         </span>
                       </td>
@@ -212,11 +279,17 @@ Provide:
                             data-tip="Ask AI"
                             onClick={() => openChatForRow(row)}
                           >
-                            <Bot size={16} strokeWidth={2.2} className="t-ai-icon" />
+                            <Bot
+                              size={16}
+                              strokeWidth={2.2}
+                              className="t-ai-icon"
+                            />
                           </button>
                         </div>
                         {row.resolvedAt && (
-                          <div className="t-resolved-at">{new Date(row.resolvedAt).toLocaleString()}</div>
+                          <div className="t-resolved-at">
+                            {new Date(row.resolvedAt).toLocaleString()}
+                          </div>
                         )}
                       </td>
                     </tr>
