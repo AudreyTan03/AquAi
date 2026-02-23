@@ -1,0 +1,290 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap");
+
+/* =========================
+   Upload Panel (standalone)
+   ========================= */
+
+/* wrapper */
+.t-upload-panel{
+  font-family: "Inter", system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  display: grid;
+  gap: 14px;
+}
+
+/* optional header (if you add it later) */
+.t-upload-panel .upload-head{
+  display: grid;
+  gap: 2px;
+}
+.t-upload-panel .upload-title{
+  margin: 0;
+  font-weight: 900;
+  font-size: 18px;
+  color: #0d4812;
+  letter-spacing: .2px;
+}
+.t-upload-panel .upload-sub{
+  margin: 0;
+  font-size: 13px;
+  color: #64748b;
+  font-weight: 600;
+}
+
+/* dropzone */
+.t-upload-panel .dropzone{
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1.5px dashed #d7e3da;
+  background:
+    radial-gradient(900px 260px at 10% -30%, rgba(22,163,74,.10), transparent 55%),
+    radial-gradient(700px 240px at 110% 0%, rgba(13,72,18,.08), transparent 50%),
+    #f9fbf9;
+  padding: 22px;
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  transition: border-color .2s ease, box-shadow .2s ease, transform .08s ease, background .25s ease;
+}
+
+.t-upload-panel .dropzone:hover{
+  border-color: #16a34a;
+  box-shadow: 0 0 0 4px rgba(22,163,74,.12);
+}
+
+.t-upload-panel .dropzone.is-dragover{
+  border-color: #16a34a;
+  box-shadow: 0 0 0 6px rgba(22,163,74,.18);
+  transform: translateY(-1px);
+  background:
+    radial-gradient(900px 260px at 10% -30%, rgba(22,163,74,.14), transparent 55%),
+    radial-gradient(700px 240px at 110% 0%, rgba(13,72,18,.10), transparent 50%),
+    #ffffff;
+}
+
+/* hint text */
+.t-upload-panel .drop-hint{
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+  color: #0b1720;
+  letter-spacing: .2px;
+  text-align: center;
+}
+
+.t-upload-panel .drop-sub{
+  margin: -6px 0 2px;
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+
+/* hide native input */
+.t-upload-panel .file-input{
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* choose button inside dropzone */
+.t-upload-panel .file-input-label{
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+
+  padding: 12px 18px;
+  border-radius: 14px;
+
+  background: #0f6124;
+  color: #fff;
+
+  font-weight: 900;
+  font-size: 14px;
+  cursor: pointer;
+
+  border: 1px solid rgba(255,255,255,.16);
+  box-shadow: 0 10px 26px rgba(2,8,23,.10);
+  transition: transform .08s ease, box-shadow .2s ease, background .2s ease;
+}
+
+.t-upload-panel .file-input-label:hover{
+  background: #0b4c1c;
+  box-shadow: 0 14px 36px rgba(2,8,23,.14);
+}
+.t-upload-panel .file-input-label:active{
+  transform: translateY(1px);
+}
+.t-upload-panel .file-input-label:focus-visible{
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(22,163,74,.18), 0 0 0 1.5px #0b4c1c inset;
+}
+
+/* selected file display (uses your existing <small class="muted">...) */
+.t-upload-panel .muted{
+  font-size: 12.5px;
+  color: #64748b;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* upload button */
+.t-upload-panel .upload-btn{
+  width: 100%;
+  border-radius: 14px;
+  padding: 14px 18px;
+
+  background: #23233b;
+  color: #fffffe;
+
+  font-weight: 900;
+  font-size: 15px;
+  letter-spacing: .2px;
+
+  border: 1px solid rgba(255,255,255,.06);
+  cursor: pointer;
+
+  box-shadow: 0 10px 24px rgba(35,35,59,.14);
+  transition: transform .08s ease, box-shadow .2s ease, background .2s ease;
+}
+
+.t-upload-panel .upload-btn:hover:not(:disabled){
+  background: #2f2f54;
+  box-shadow: 0 14px 34px rgba(35,35,59,.18);
+}
+.t-upload-panel .upload-btn:active:not(:disabled){
+  transform: translateY(1px);
+}
+.t-upload-panel .upload-btn:disabled{
+  background: #e5e7eb;
+  color: #9ca3af;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* progress bar */
+.t-upload-panel .progress{
+  width: 100%;
+  height: 8px;
+  background: #e6efe7;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.t-upload-panel .progress-bar{
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #16a34a, #0d4812);
+  transform-origin: left;
+  transform: scaleX(var(--val, 0));
+  transition: transform .18s ease;
+  border-radius: inherit;
+}
+
+/* indeterminate state */
+.t-upload-panel .progress[data-unknown="true"] .progress-bar{
+  width: 40%;
+  transform: translateX(-60%);
+  animation: upload-progress-indeterminate 1.1s ease-in-out infinite;
+}
+
+@keyframes upload-progress-indeterminate{
+  0%{ transform: translateX(-60%); }
+  50%{ transform: translateX(0%); }
+  100%{ transform: translateX(60%); }
+}
+
+/* errors */
+.t-upload-panel .error-msg{
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+
+  text-align: center;
+  color: #b91c1c;
+  background: #fee2e2;
+  border: 1px solid #fecaca;
+
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-weight: 800;
+  font-size: 14px;
+}
+
+/* reduce motion */
+@media (prefers-reduced-motion: reduce){
+  .t-upload-panel *{
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+
+/* =========================
+   Result UI inside upload
+   ========================= */
+.upload-result{
+  border: 1px solid #d9f1dc;
+  background: #eef9f0;
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: inset 0 0 0 1px rgba(13,72,18,.05);
+  display: grid;
+  gap: 10px;
+}
+
+.upload-result-title{
+  font-weight: 900;
+  color: #0d4812;
+  letter-spacing: .2px;
+}
+
+.upload-result-grid{
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@media (max-width: 520px){
+  .upload-result-grid{ grid-template-columns: 1fr; }
+}
+
+.upload-metric{
+  background: #ffffff;
+  border: 1px solid #e6efe7;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 2px;
+}
+
+.upload-label{
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+
+.upload-value{
+  font-size: 14px;
+  font-weight: 900;
+  color: #0b1720;
+}
+
+.upload-annotated{
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid #e6efe7;
+  background: #ffffff;
+  box-shadow: 0 10px 22px rgba(2,8,23,.08);
+}

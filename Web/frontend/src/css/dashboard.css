@@ -730,3 +730,16 @@
   transform: translateX(-50%) translateY(0);
 }
 
+.tilapia-split{
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 900px){
+  .tilapia-split{ grid-template-columns: 1fr; }
+}
+.t-upload-panel{
+  display: grid;
+  gap: 14px;
+}

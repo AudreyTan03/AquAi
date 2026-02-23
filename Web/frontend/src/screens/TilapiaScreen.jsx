@@ -2,16 +2,15 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { ref, listAll, getDownloadURL } from "firebase/storage";
 import { storage } from "../config/firebase";
-import ChatbotModal from "../components/Chatbot"; // adjust if needed
+import ChatbotModal from "../components/Chatbot";
 import { Bot } from "lucide-react";
-import { processTilapiaImage } from "../utils/uploadTilapia";
+import TilapiaManualUploadPanel from "../components/TilapiaManualUploadPanel";
 
 export default function TilapiaScreen({ onResult }) {
   const [latestImageUrl, setLatestImageUrl] = useState(null);
   const [latestFilename, setLatestFilename] = useState(null);
   const [error, setError] = useState(null);
 
-  // ✅ signal for chatbot open + auto-send prompt
   const [chatbotOpenSignal, setChatbotOpenSignal] = useState(null);
 
   const [logs, setLogs] = useState(() => {
@@ -23,10 +22,9 @@ export default function TilapiaScreen({ onResult }) {
     }
   });
 
-  // filename example: tilapia_2026-02-05_22-27-35.jpg
   const extractTimestamp = (filename) => {
     const match = filename.match(
-      /tilapia_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/,
+      /tilapia_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/
     );
     if (!match) return 0;
     const date = match[1];
@@ -36,7 +34,7 @@ export default function TilapiaScreen({ onResult }) {
 
   const formatWhen = (filename) => {
     const match = filename?.match(
-      /tilapia_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/,
+      /tilapia_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/
     );
     if (!match) return "—";
     const date = match[1];
@@ -49,28 +47,21 @@ export default function TilapiaScreen({ onResult }) {
     localStorage.setItem("tilapiaLogs", JSON.stringify(next));
   };
 
-  const toggleResolved = (id) => {
-    const next = logs.map((l) =>
-      l.id === id
-        ? {
-            ...l,
-            resolved: !l.resolved,
-            resolvedAt: !l.resolved ? Date.now() : null,
-          }
-        : l,
-    );
+  const deleteLog = (id) => {
+    const next = logs.filter((l) => l.id !== id);
     saveLogs(next);
 
-    const latestUnresolved = next.find((x) => !x.resolved);
+    const latestRemaining = next[0];
     if (onResult) {
       onResult(
-        latestUnresolved
-          ? { diagnosis: latestUnresolved.diagnosis, size: "—" }
-          : null,
+        latestRemaining
+          ? { diagnosis: latestRemaining.diagnosis, size: "—" }
+          : null
       );
     }
   };
 
+  // ✅ ONLY fetchLatestImage can add logs
   const addLogIfNew = useCallback(
     (imageUrl, filename) => {
       if (!filename) return;
@@ -88,8 +79,6 @@ export default function TilapiaScreen({ onResult }) {
         imageUrl,
         unhealthy,
         diagnosis,
-        resolved: false,
-        resolvedAt: null,
       };
 
       const next = [newLog, ...logs].slice(0, 25);
@@ -97,7 +86,7 @@ export default function TilapiaScreen({ onResult }) {
 
       if (onResult) onResult({ diagnosis, size: "—" });
     },
-    [logs, onResult],
+    [logs, onResult]
   );
 
   const fetchLatestImage = useCallback(async () => {
@@ -122,6 +111,7 @@ export default function TilapiaScreen({ onResult }) {
       setLatestFilename(latestFileRef.name);
       setError(null);
 
+      // ✅ logs come from realtime ONLY
       addLogIfNew(url, latestFileRef.name);
     } catch (err) {
       console.error(err);
@@ -139,12 +129,10 @@ export default function TilapiaScreen({ onResult }) {
 
   const pill = (ok) => (
     <span className={`t-pill ${ok ? "ok" : "bad"}`}>
-      {/* <span className="t-pill-dot" aria-hidden="true" /> */}
       {ok ? "Healthy" : "Unhealthy"}
     </span>
   );
 
-  // ✅ this is what your AI button calls
   const openChatForRow = (row) => {
     const prompt = `
 Analyze this tilapia capture log and give recommended actions.
@@ -162,49 +150,24 @@ Provide:
 4) questions if data is missing
 `.trim();
 
-    // ✅ nonce forces Chatbot to re-trigger even if prompt is similar
     setChatbotOpenSignal({ open: true, prompt, nonce: Date.now() });
-  };
-
-  const handleTilapiaUpload = async (event, addLogIfNew, setError) => {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    try {
-      const result = await processTilapiaImage(file);
-      addLogIfNew(result.imageUrl, result.filename);
-    } catch (err) {
-      console.error(err);
-      setError("Failed to process tilapia image.");
-    }
   };
 
   return (
     <>
-      {/* ✅ mount chatbot here so Tilapia screen can open it */}
       <ChatbotModal openSignal={chatbotOpenSignal} />
 
       <div className="tilapia-wrap">
-        <div className="t-upload-wrapper">
-          <label className="t-btn t-btn-solid" htmlFor="tilapia-upload">
-            Upload Tilapia Image
-          </label>
-          <input
-            id="tilapia-upload"
-            type="file"
-            accept="image/*"
-            onChange={(e) => handleTilapiaUpload(e, addLogIfNew, setError)}
-            style={{ display: "none" }}
-          />
-        </div>
-
-        {/* Top: Latest Image */}
-        <div className="tilapia-top">
+        {/* ✅ Split top into 2 halves */}
+        <div className="tilapia-top tilapia-split">
+          {/* LEFT: realtime latest capture */}
           <div className="tilapia-card">
             <div className="tilapia-card-head">
               <div className="tilapia-card-title">
-                {/* <div className="tilapia-h">Latest Capture</div> */}
-                {/* <div className="tilapia-sub">{latestFilename ? formatWhen(latestFilename) : "—"}</div> */}
+                <div className="tilapia-h">Latest Capture</div>
+                <div className="tilapia-sub">
+                  {latestFilename ? formatWhen(latestFilename) : "—"}
+                </div>
               </div>
 
               <button
@@ -222,7 +185,7 @@ Provide:
               <div className="tilapia-img-wrap">
                 <img
                   src={latestImageUrl}
-                  alt="Latest Tilapia Capture️ Capture"
+                  alt="Latest Tilapia Capture"
                   className="tilapia-latest-img tilapia-latest-img--compact"
                   loading="lazy"
                 />
@@ -231,9 +194,21 @@ Provide:
               <p className="muted">Fetching latest image…</p>
             )}
           </div>
+
+          {/* RIGHT: upload only (manual) */}
+          <div className="tilapia-card">
+            <div className="tilapia-card-head">
+              <div className="tilapia-card-title">
+                <div className="tilapia-h">File Upload</div>
+                <div className="tilapia-sub">Upload only (not logged)</div>
+              </div>
+            </div>
+
+            <TilapiaManualUploadPanel />
+          </div>
         </div>
 
-        {/* Bottom: Logs Table */}
+        {/* Logs */}
         <div className="tilapia-logs-card">
           <div className="tilapia-logs-head">
             <div>
@@ -262,7 +237,7 @@ Provide:
             <div className="tilapia-empty">
               <div className="tilapia-empty-title">No logs yet</div>
               <div className="tilapia-empty-sub">
-                Once new images appear in Storage, they’ll auto-log here.
+                Only realtime captures will auto-log here.
               </div>
             </div>
           ) : (
@@ -279,10 +254,7 @@ Provide:
 
                 <tbody>
                   {logs.map((row) => (
-                    <tr
-                      key={row.id}
-                      className={row.resolved ? "is-resolved" : ""}
-                    >
+                    <tr key={row.id}>
                       <td>
                         <div className="t-pic-cell">
                           <img
@@ -311,14 +283,13 @@ Provide:
                       <td>
                         <div className="t-actions">
                           <button
-                            className={`t-btn ${row.resolved ? "t-btn-ghost" : "t-btn-solid"}`}
+                            className="t-btn t-btn-solid"
                             type="button"
-                            onClick={() => toggleResolved(row.id)}
+                            onClick={() => deleteLog(row.id)}
                           >
-                            {row.resolved ? "Undo" : "Mark Resolved"}
+                            Mark Resolved
                           </button>
 
-                          {/* ✅ Figma-pro circle AI button + tooltip above */}
                           <button
                             className="t-ai"
                             type="button"
@@ -326,19 +297,9 @@ Provide:
                             data-tip="Ask AI"
                             onClick={() => openChatForRow(row)}
                           >
-                            <Bot
-                              size={16}
-                              strokeWidth={2.2}
-                              className="t-ai-icon"
-                            />
+                            <Bot size={16} strokeWidth={2.2} className="t-ai-icon" />
                           </button>
                         </div>
-
-                        {row.resolvedAt ? (
-                          <div className="t-resolved-at">
-                            {new Date(row.resolvedAt).toLocaleString()}
-                          </div>
-                        ) : null}
                       </td>
                     </tr>
                   ))}
