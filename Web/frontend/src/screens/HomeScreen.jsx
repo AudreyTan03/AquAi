@@ -12,6 +12,7 @@ import InAppToasts from "../components/InAppToasts";
 import TilapiaScreen from "./TilapiaScreen";
 import PlantScreen from "./PlantScreen";
 import AquariumHealth from "../components/AquariumHealth";
+
 // import FeedingTime from "../components/FeedingTime";
 
 const TANK_DEPTH_CM = 40;
@@ -35,6 +36,7 @@ const HomeScreen = () => {
 
   // ✅ LISTEN TO REAL RTDB NODE FROM YOUR SCREENSHOT
   const { uiNotifs } = useRealtimeAquaponics("sensors");
+  
 
   // --- helper
   const num = (v) => {
@@ -199,14 +201,9 @@ const HomeScreen = () => {
           <div className={`main-content ${isSidebarOpen ? "" : "compact"}`}>
             <h2 className="dashboard-title">User Dashboard</h2>
 
-            <section className="top-row">
-              <div className="top-left">
-                <AquariumHealth water_pH={phVal} water_temperature={tempVal} TDS={undefined} />
-              </div>
-              <div className="top-right">
-                {/* <FeedingTime tilapia_size={tilapia_realtime} /> */}
-              </div>
-            </section>
+
+
+
 
             <section className="dashboard-section">
               <div className="cards-grid">
@@ -313,51 +310,6 @@ const HomeScreen = () => {
               </div>
             </section>
 
-            <section className="summary-row">
-              <div className={`summary-chip ${tilapiaDetectionSummary ? "ok" : "empty"}`} role="status">
-                <div className="chip-left">
-                  <span className="chip-icon" aria-hidden="true">🐟</span>
-                  <div className="chip-title">Tilapia Detection</div>
-                </div>
-                {tilapiaDetectionSummary ? (
-                  <div className="chip-meta">
-                    <span className="dot dot-ok" aria-hidden="true" />
-                    <span className="chip-kv">
-                      <span className="kv-label">Disease:</span>
-                      <span className="kv-value">{tilapiaDetectionSummary.diagnosis || "Unknown"}</span>
-                    </span>
-                    <span className="chip-sep" aria-hidden="true">•</span>
-                    <span className="chip-kv">
-                      <span className="kv-label">Size:</span>
-                      <span className="kv-value">{tilapiaDetectionSummary.size || "N/A"}</span>
-                    </span>
-                  </div>
-                ) : (
-                  <div className="chip-meta">
-                    <span className="dot" aria-hidden="true" />
-                    <span className="chip-text muted">No Tilapia Detection Yet</span>
-                  </div>
-                )}
-              </div>
-
-              <div className={`summary-chip ${plantDetectionSummary ? "ok" : "empty"}`} role="status">
-                <div className="chip-left">
-                  <span className="chip-icon" aria-hidden="true">🌿</span>
-                  <div className="chip-title">Plant Health</div>
-                </div>
-                {plantDetectionSummary ? (
-                  <div className="chip-meta">
-                    <span className="dot dot-ok" aria-hidden="true" />
-                    <span className="chip-text">{plantDetectionSummary.health}</span>
-                  </div>
-                ) : (
-                  <div className="chip-meta">
-                    <span className="dot" aria-hidden="true" />
-                    <span className="chip-text muted">No Plant Detection Yet</span>
-                  </div>
-                )}
-              </div>
-            </section>
 
             <section className="calendar-section tilapia-gap">
               <h3 className="text-black">Tilapia Detection</h3>

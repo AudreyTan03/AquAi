@@ -4,7 +4,7 @@ import { ref, listAll, getDownloadURL } from "firebase/storage";
 import { storage } from "../config/firebase";
 import ChatbotModal from "../components/Chatbot";
 import { Bot } from "lucide-react";
-import { processPlantImage } from "../utils/uploadPlant";
+import PlantManualUploadPanel from "../components/PlantManualUploadPanel";
 
 export default function PlantScreen({ onResult }) {
   const [latestImageUrl, setLatestImageUrl] = useState(null);
@@ -21,9 +21,10 @@ export default function PlantScreen({ onResult }) {
     }
   });
 
+  // filename example: plant_2026-02-05_22-27-35.jpg
   const extractTimestamp = (filename) => {
     const match = filename?.match(
-      /plant_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/,
+      /plant_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/
     );
     if (!match) return 0;
     const date = match[1];
@@ -33,7 +34,7 @@ export default function PlantScreen({ onResult }) {
 
   const formatWhen = (filename) => {
     const match = filename?.match(
-      /plant_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/,
+      /plant_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/
     );
     if (!match) return "—";
     return `${match[1]} ${match[2].replace(/-/g, ":")}`;
@@ -44,49 +45,47 @@ export default function PlantScreen({ onResult }) {
     localStorage.setItem("plantLogs", JSON.stringify(next));
   };
 
-  const toggleResolved = (id) => {
-    const next = logs.map((l) =>
-      l.id === id
-        ? {
-            ...l,
-            resolved: !l.resolved,
-            resolvedAt: !l.resolved ? Date.now() : null,
-          }
-        : l,
-    );
+  // ✅ Delete row when "Mark Resolved" is clicked (same as Tilapia)
+  const deleteLog = (id) => {
+    const next = logs.filter((l) => l.id !== id);
     saveLogs(next);
 
-    const latestUnresolved = next.find((x) => !x.resolved);
+    // update summary chip on HomeScreen (latest remaining log or null)
+    const latestRemaining = next[0];
     if (onResult) {
-      onResult(latestUnresolved ? { health: latestUnresolved.health } : null);
+      onResult(latestRemaining ? { health: latestRemaining.health } : null);
     }
   };
 
-  const addLogIfNew = useCallback(
-    (imageUrl, filename) => {
-      if (!filename) return;
-      const exists = logs.some((l) => l.filename === filename);
-      if (exists) return;
+// ✅ Only log if plant is UNHEALTHY
+const addLogIfNew = useCallback(
+  (imageUrl, filename, healthOverride) => {
+    if (!filename) return;
 
-      const health = "Healthy"; // Placeholder - can be updated via your AI detection
+    const exists = logs.some((l) => l.filename === filename);
+    if (exists) return;
 
-      const newLog = {
-        id: `${Date.now()}_${Math.random().toString(16).slice(2)}`,
-        when: formatWhen(filename),
-        filename,
-        imageUrl,
-        health,
-        resolved: false,
-        resolvedAt: null,
-      };
+    // Default health if not provided
+    const health = healthOverride ?? "Unhealthy";
 
-      const next = [newLog, ...logs].slice(0, 25);
-      saveLogs(next);
+    // 🚨 DO NOT LOG if healthy
+    if (health !== "Unhealthy") return;
 
-      if (onResult) onResult({ health });
-    },
-    [logs, onResult],
-  );
+    const newLog = {
+      id: `${Date.now()}_${Math.random().toString(16).slice(2)}`,
+      when: formatWhen(filename),
+      filename,
+      imageUrl,
+      health: "Unhealthy",
+    };
+
+    const next = [newLog, ...logs].slice(0, 25);
+    saveLogs(next);
+
+    if (onResult) onResult({ health: "Unhealthy" });
+  },
+  [logs, onResult]
+);
 
   const fetchLatestImage = useCallback(async () => {
     try {
@@ -105,13 +104,17 @@ export default function PlantScreen({ onResult }) {
         .sort((a, b) => extractTimestamp(b.name) - extractTimestamp(a.name))[0];
 
       const url = await getDownloadURL(latest);
+
       setLatestImageUrl(url);
       setLatestFilename(latest.name);
       setError(null);
 
+      // ✅ logs come from realtime ONLY
       addLogIfNew(url, latest.name);
     } catch (err) {
       console.error(err);
+      setLatestImageUrl(null);
+      setLatestFilename(null);
       setError("Failed to fetch latest plant image.");
     }
   }, [addLogIfNew]);
@@ -122,6 +125,8 @@ export default function PlantScreen({ onResult }) {
     return () => clearInterval(interval);
   }, [fetchLatestImage]);
 
+
+  
   const openChatForRow = (row) => {
     const prompt = `
 Analyze this plant health log for my Aquaponics system and give recommended actions.
@@ -136,25 +141,8 @@ Provide:
 2) Immediate adjustments to water flow or lighting.
 3) How this might affect the Tilapia in the tank.
 `.trim();
+
     setChatbotOpenSignal({ open: true, prompt, nonce: Date.now() });
-  };
-
-  const handleUpload = async (event) => {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    setError(null);
-
-    try {
-      const result = await processPlantImage(file);
-
-      // Add to frontend log
-      addLogIfNew(result.imageUrl, result.filename, result.health);
-      console.log("Upload successful:", result);
-    } catch (err) {
-      console.error("Upload failed:", err);
-      setError("Upload failed");
-    }
   };
 
   return (
@@ -162,46 +150,50 @@ Provide:
       <ChatbotModal openSignal={chatbotOpenSignal} />
 
       <div className="tilapia-wrap">
-        <div className="t-upload-wrapper">
-          <label className="t-btn t-btn-solid" htmlFor="plant-upload">
-            Upload Plant Image
-          </label>
-          <input
-            id="plant-upload"
-            type="file"
-            accept="image/*"
-            onChange={handleUpload}
-            style={{ display: "none" }}
-          />
-        </div>
-        {/* Latest Image */}
-        <div className="tilapia-card">
-          <div className="tilapia-card-head">
-            <div>
-              <div className="tilapia-h">Latest Plant Capture</div>
-              <div className="tilapia-sub">
-                {latestFilename
-                  ? formatWhen(latestFilename)
-                  : "No recent images"}
+        {/* ✅ Split top into 2 halves */}
+        <div className="tilapia-top tilapia-split">
+          {/* LEFT: realtime latest capture */}
+          <div className="tilapia-card">
+            <div className="tilapia-card-head">
+              <div>
+                <div className="tilapia-h">Latest Plant Capture</div>
+                <div className="tilapia-sub">
+                  {latestFilename ? formatWhen(latestFilename) : "No recent images"}
+                </div>
               </div>
+
+              <button className="t-btn t-btn-ghost" onClick={fetchLatestImage} type="button">
+                Refresh
+              </button>
             </div>
-            <button className="t-btn t-btn-ghost" onClick={fetchLatestImage}>
-              Refresh
-            </button>
+
+            {error && <p className="error-msg">{error}</p>}
+
+            {latestImageUrl ? (
+              <div className="tilapia-img-wrap">
+                <img
+                  src={latestImageUrl}
+                  alt="Latest Plant"
+                  className="tilapia-latest-img tilapia-latest-img--compact"
+                  loading="lazy"
+                />
+              </div>
+            ) : (
+              <p className="muted">Fetching latest image…</p>
+            )}
           </div>
 
-          {error && <p className="error-msg">{error}</p>}
-          {latestImageUrl ? (
-            <div className="tilapia-img-wrap">
-              <img
-                src={latestImageUrl}
-                alt="Latest Plant"
-                className="tilapia-latest-img tilapia-latest-img--compact"
-              />
+          {/* RIGHT: manual upload only (NOT logged) */}
+          <div className="tilapia-card">
+            <div className="tilapia-card-head">
+              <div className="tilapia-card-title">
+                <div className="tilapia-h">File Upload</div>
+                <div className="tilapia-sub">Upload only (not logged)</div>
+              </div>
             </div>
-          ) : (
-            <p className="muted">Fetching latest image...</p>
-          )}
+
+            <PlantManualUploadPanel onResult={onResult} />
+          </div>
         </div>
 
         {/* Logs Table */}
@@ -211,8 +203,11 @@ Provide:
               <div className="tilapia-h">Plant Health Logs</div>
               <div className="tilapia-sub">Picture • Status • Resolved</div>
             </div>
+
+            {/* ✅ Clear button */}
             <button
               className="t-btn t-btn-ghost"
+              type="button"
               onClick={() => {
                 localStorage.removeItem("plantLogs");
                 setLogs([]);
@@ -223,11 +218,13 @@ Provide:
             </button>
           </div>
 
+          
+
           {logs.length === 0 ? (
             <div className="tilapia-empty">
               <div className="tilapia-empty-title">No logs yet</div>
               <div className="tilapia-empty-sub">
-                New plant images will auto-log here.
+                Only realtime captures will auto-log here.
               </div>
             </div>
           ) : (
@@ -236,61 +233,50 @@ Provide:
                 <thead>
                   <tr>
                     <th>Picture</th>
-                    <th>Health</th>
+                    <th>Unhealthy</th>
                     <th>Resolved</th>
                   </tr>
                 </thead>
+
                 <tbody>
                   {logs.map((row) => (
-                    <tr
-                      key={row.id}
-                      className={row.resolved ? "is-resolved" : ""}
-                    >
+                    <tr key={row.id}>
                       <td>
                         <div className="t-pic-cell">
-                          <img
-                            src={row.imageUrl}
-                            alt={row.filename}
-                            className="t-thumb"
-                          />
+                          <img src={row.imageUrl} alt={row.filename} className="t-thumb" loading="lazy" />
                           <div className="t-pic-meta">
                             <div className="t-when">{row.when}</div>
                             <div className="t-file">{row.filename}</div>
                           </div>
                         </div>
                       </td>
+
                       <td>
-                        <span
-                          className={`t-pill ${row.health === "Healthy" ? "ok" : "bad"}`}
-                        >
-                          {row.health}
-                        </span>
+  <span className="t-pill bad">Unhealthy</span>
                       </td>
+
                       <td>
                         <div className="t-actions">
+                          {/* ✅ Delete row on resolve */}
                           <button
-                            className={`t-btn ${row.resolved ? "t-btn-ghost" : "t-btn-solid"}`}
-                            onClick={() => toggleResolved(row.id)}
+                            className="t-btn t-btn-solid"
+                            type="button"
+                            onClick={() => deleteLog(row.id)}
                           >
-                            {row.resolved ? "Undo" : "Mark Resolved"}
+                            Mark Resolved
                           </button>
+
+                          {/* ✅ Ask AI */}
                           <button
                             className="t-ai"
+                            type="button"
+                            aria-label="Ask AI"
                             data-tip="Ask AI"
                             onClick={() => openChatForRow(row)}
                           >
-                            <Bot
-                              size={16}
-                              strokeWidth={2.2}
-                              className="t-ai-icon"
-                            />
+                            <Bot size={16} strokeWidth={2.2} className="t-ai-icon" />
                           </button>
                         </div>
-                        {row.resolvedAt && (
-                          <div className="t-resolved-at">
-                            {new Date(row.resolvedAt).toLocaleString()}
-                          </div>
-                        )}
                       </td>
                     </tr>
                   ))}

@@ -39,8 +39,6 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
       label: "Home",
       submenu: [{ label: "Dashboard", path: "/home" }],
     },
-    { icon: <FaSeedling />, label: "Harvest", path: "/harvest" },
-    { icon: <FaRegCalendarAlt />, label: "Calendar", path: "/calendar" },
     {
       icon: <FaCogs />,
       label: "Settings",

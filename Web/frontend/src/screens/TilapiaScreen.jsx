@@ -169,14 +169,6 @@ Provide:
                   {latestFilename ? formatWhen(latestFilename) : "—"}
                 </div>
               </div>
-
-              <button
-                className="t-btn t-btn-ghost"
-                onClick={fetchLatestImage}
-                type="button"
-              >
-                Refresh
-              </button>
             </div>
 
             {error && <p className="error-msg">{error}</p>}
@@ -200,7 +192,6 @@ Provide:
             <div className="tilapia-card-head">
               <div className="tilapia-card-title">
                 <div className="tilapia-h">File Upload</div>
-                <div className="tilapia-sub">Upload only (not logged)</div>
               </div>
             </div>
 

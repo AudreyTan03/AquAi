@@ -224,24 +224,7 @@ export default function Charts() {
               </div>
             </div>
 
-            <div className="mock-toggle">
-              <button
-                onClick={() => setUseMockData((v) => !v)}
-                className={useMockData ? "mock-active" : "mock-inactive"}
-              >
-                {useMockData ? "Show Real Data" : "Show Mock Data"}
-              </button>
-
-              {useMockData && (
-                <div className="demo-mode">
-                  <span className="demo-ping">
-                    <span className="ping-animate" />
-                    <span className="ping-dot" />
-                  </span>
-                  Demo Mode (Mock Data)
-                </div>
-              )}
-            </div>
+            
           </div>
         </div>
       </div>

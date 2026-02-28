@@ -1,10 +1,12 @@
 // src/components/TilapiaManualUploadPanel.jsx
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { uploadTilapiaManualImage } from "../utils/uploadTilapiaManual";
 import { tilapiaDetection } from "../utils/roboflowService";
 import "../css/tilapiaUploadPanel.css";
 
 export default function TilapiaManualUploadPanel() {
+  const fileInputRef = useRef(null);
+
   const [isDragging, setIsDragging] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
 
@@ -14,7 +16,6 @@ export default function TilapiaManualUploadPanel() {
   const [progress, setProgress] = useState(0);
   const [progressUnknown, setProgressUnknown] = useState(false);
 
-  // ✅ detection result (same as your old TilapiaScreen upload)
   const [result, setResult] = useState(null);
 
   useEffect(() => {
@@ -29,6 +30,17 @@ export default function TilapiaManualUploadPanel() {
       window.removeEventListener("drop", prevent);
     };
   }, []);
+
+  const clearAll = () => {
+    setSelectedFile(null);
+    setResult(null);
+    setError(null);
+    setProgress(0);
+    setProgressUnknown(false);
+
+    // ✅ lets user re-pick the same file again
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
 
   const handleFiles = (files) => {
     if (!files || !files.length) return;
@@ -67,7 +79,7 @@ export default function TilapiaManualUploadPanel() {
   const fileToBase64 = (file) =>
     new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result); // dataURL
+      reader.onloadend = () => resolve(reader.result);
       reader.onerror = reject;
       reader.readAsDataURL(file);
     });
@@ -90,20 +102,18 @@ export default function TilapiaManualUploadPanel() {
         setProgress((p) => Math.min(90, p + Math.random() * 10));
       }, 120);
 
-      // ✅ 1) detect (same as before)
       const imageBase64 = await fileToBase64(selectedFile);
       const detectionResult = await tilapiaDetection(imageBase64);
       setResult(detectionResult);
 
-      // ✅ 2) upload to tilapia_manual/ (does NOT affect logs)
-      // If you don't want to upload at all, you can delete this line.
       await uploadTilapiaManualImage(selectedFile);
 
       setProgressUnknown(false);
       setProgress(100);
 
-      // optional: clear file selection after success
+      // ✅ optional: clear the file selection, but keep result visible
       setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (err) {
       console.error(err);
       setError("Upload/Detection failed. Check console for details.");
@@ -128,6 +138,7 @@ export default function TilapiaManualUploadPanel() {
         <p className="drop-sub">or</p>
 
         <input
+          ref={fileInputRef}
           id="tilapia-manual-file"
           type="file"
           accept="image/*"
@@ -147,29 +158,36 @@ export default function TilapiaManualUploadPanel() {
         )}
       </div>
 
-      <button className="upload-btn" onClick={handleUpload} disabled={loading}>
-        {loading ? "Processing…" : "Upload & Detect"}
-      </button>
+      <div className="upload-actions">
+        <button className="upload-btn" onClick={handleUpload} disabled={loading}>
+          {loading ? "Processing…" : "Upload & Detect"}
+        </button>
+
+        {/* ✅ show clear button when there's something to clear */}
+        {(selectedFile || result || error) && (
+          <button
+            className="upload-btn upload-btn--ghost"
+            type="button"
+            onClick={clearAll}
+            disabled={loading}
+          >
+            Clear
+          </button>
+        )}
+      </div>
 
       {(loading || progress > 0) && (
-        <div
-          className="progress"
-          role="progressbar"
-          data-unknown={progressUnknown}
-        >
-          <div
-            className="progress-bar"
-            style={{ "--val": progressUnknown ? 0 : progress / 100 }}
-          />
+        <div className="progress" role="progressbar" data-unknown={progressUnknown}>
+          <div className="progress-bar" style={{ "--val": progressUnknown ? 0 : progress / 100 }} />
         </div>
       )}
 
       {error && <p className="error-msg">{error}</p>}
 
-      {/* ✅ Result UI (like your old right panel, but inside upload card) */}
       {result ? (
         <div className="upload-result">
           <div className="upload-result-title">Detection Result</div>
+
           <div className="upload-result-grid">
             <div className="upload-metric">
               <span className="upload-label">Diagnosis</span>
@@ -183,11 +201,7 @@ export default function TilapiaManualUploadPanel() {
           </div>
 
           {result.annotatedImage && (
-            <img
-              className="upload-annotated"
-              src={result.annotatedImage}
-              alt="Annotated Detection"
-            />
+            <img className="upload-annotated" src={result.annotatedImage} alt="Annotated Detection" />
           )}
         </div>
       ) : null}

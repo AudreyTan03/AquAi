@@ -734,12 +734,28 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 18px;
-  align-items: start;
+
+  /* ✅ make both columns same height */
+  align-items: stretch;
 }
+
+/* make both cards stretch equally */
+.tilapia-split > .tilapia-card{
+  display: flex;
+  flex-direction: column;
+}
+
+
+
 @media (max-width: 900px){
-  .tilapia-split{ grid-template-columns: 1fr; }
+  .tilapia-split{
+    grid-template-columns: 1fr;
+  }
 }
+
+/* keep upload panel structured */
 .t-upload-panel{
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 14px;
 }
