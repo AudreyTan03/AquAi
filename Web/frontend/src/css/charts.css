@@ -253,6 +253,8 @@
   border-radius: 16px;
   box-shadow: 0 10px 28px rgba(2,8,23,.08);
 }
+
+/* Header */
 .chart-card__header{
   display:flex; align-items:center; justify-content:space-between;
   gap:12px; padding: 20px 24px 8px;
@@ -260,6 +262,8 @@
 .chart-summary{
   display:flex; gap:14px; flex-wrap:wrap; color:#64748b; font-size:.95rem;
 }
+
+/* Body spacing */
 .chart-card__body{ padding: 0 16px 16px; }
 
 /* Custom Tooltip */
@@ -294,3 +298,47 @@
   margin-bottom:10px;
 }
 @keyframes spin{ to{ transform: rotate(360deg) } }
+
+/* =========================================================
+   ✅ OLD UI FEEL (compact header + clean alignment)
+   Add these to restore your old layout for averages + spacing
+   ========================================================= */
+
+/* if you're using: <div className="chart-card__header old-header"> */
+.chart-card__header.old-header{
+  justify-content: flex-end;
+  padding: 14px 24px 6px; /* less top whitespace */
+}
+
+/* if you're using: <div className="chart-summary compact"> */
+.chart-summary.compact{
+  display:flex;
+  gap:18px;
+  flex-wrap:wrap;
+  align-items:center;
+  font-size: 0.95rem;
+  color:#64748b;
+}
+.chart-summary.compact strong{
+  color:#334155;
+  font-weight:700;
+}
+
+/* reduce extra top padding inside body so chart is not pushed down */
+.chart-card__body{
+  padding-top: 6px;
+}
+
+/* Make legend sit nicely like before (not floating too low) */
+.pill-legend{
+  padding-top: 4px;
+  padding-left: 16px;
+  padding-bottom: 8px;
+}
+
+/* Optional: make chart card look tighter on small screens */
+@media (max-width: 640px){
+  .chart-card{ padding-left: 1rem; padding-right: 1rem; }
+  .chart-controls{ padding-left: 1rem; padding-right: 1rem; }
+  .chart-card__header{ padding-left: 16px; padding-right: 16px; }
+}

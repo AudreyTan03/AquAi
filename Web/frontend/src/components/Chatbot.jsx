@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
+// src/components/chatbot.jsx
+import React, { useEffect, useState } from "react";
 import { getGeminiResponse, analyzeRealTimeData } from "../utils/geminiService";
 import "../css/Chatbot.css";
 
@@ -76,7 +77,9 @@ const ChatbotModal = ({ openSignal }) => {
 
   useEffect(() => {
     document.body.style.overflow = "";
-    return () => { document.body.style.overflow = ""; };
+    return () => {
+      document.body.style.overflow = "";
+    };
   }, [isOpen]);
 
   useEffect(() => {
@@ -93,40 +96,41 @@ const ChatbotModal = ({ openSignal }) => {
     }, 120);
 
     return () => clearTimeout(t);
-  }, [openSignal?.nonce]);
+  }, [openSignal?.nonce]); // keep this
 
   return (
     <>
-      {/* Updated FAB with chatbot.png */}
       <button className="chatbot-fab" onClick={toggleModal} aria-label="Open assistant">
-        <img 
-          src="/chatbot.png" 
-          alt="Pishda" 
-          style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} 
+        <img
+          src="/chatbot.png"
+          alt="Pishda"
+          style={{ width: "100%", height: "100%", borderRadius: "18px", objectFit: "cover" }}
         />
       </button>
 
       {isOpen && (
         <div className="chatbot-shell">
           <div className="chatbot-card">
-            
             <header className="cb-header">
               <div className="cb-app">
-                {/* Updated Header Avatar with chatbot.png */}
-                <img 
-                  src="/chatbot.png" 
-                  className="cb-avatar" 
-                  alt="Avatar" 
-                  style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }}
+                <img
+                  src="/chatbot.png"
+                  className="cb-avatar"
+                  alt="Avatar"
+                  style={{ width: "30px", height: "30px", borderRadius: "12px", objectFit: "cover" }}
                 />
                 <div className="cb-meta">
                   <div className="cb-title">Pishda</div>
                   <div className="cb-sub">Online</div>
                 </div>
               </div>
-              <button className="cb-close" onClick={toggleModal} aria-label="Close">✕</button>
+
+              <button className="cb-close" onClick={toggleModal} aria-label="Close">
+                ✕
+              </button>
             </header>
 
+            {/* ✅ smaller + sticky hero */}
             <div className="cb-hero">
               <div className="cb-greeting">
                 <div className="cb-greet-title">Good evening</div>
@@ -135,7 +139,14 @@ const ChatbotModal = ({ openSignal }) => {
 
               <div className="cb-chips">
                 {QUICK_PROMPTS.slice(0, 2).map((p) => (
-                  <button key={p} className="cb-chip" onClick={() => sendMessage(p)}>{p}</button>
+                  <button
+                    key={p}
+                    className="cb-chip"
+                    onClick={() => sendMessage(p)}
+                    title={p}
+                  >
+                    {p}
+                  </button>
                 ))}
               </div>
             </div>
@@ -143,20 +154,23 @@ const ChatbotModal = ({ openSignal }) => {
             <main className="cb-messages">
               {messages.map((m, i) => (
                 <div key={i} className={`cb-row ${m.role}`}>
-                  {/* Updated Mini Avatar in Message Row */}
                   {m.role === "bot" && (
-                    <img 
-                      src="/chatbot.png" 
-                      className="cb-mini-avatar" 
-                      alt="Bot" 
-                      style={{ width: '30px', height: '30px', borderRadius: '50%', marginRight: '8px' }}
+                    <img
+                      src="/chatbot.png"
+                      className="cb-mini-avatar"
+                      alt="Bot"
+                      style={{ objectFit: "cover" }}
                     />
                   )}
+
                   <div className={`cb-bubble ${m.role}`}>
                     {m.text === "__thinking__" ? (
                       <Typing />
                     ) : (
-                      <div className="cb-html-content" dangerouslySetInnerHTML={{ __html: m.text }} />
+                      <div
+                        className="cb-html-content"
+                        dangerouslySetInnerHTML={{ __html: m.text }}
+                      />
                     )}
                   </div>
                 </div>
@@ -177,7 +191,6 @@ const ChatbotModal = ({ openSignal }) => {
                 </button>
               </div>
             </footer>
-
           </div>
         </div>
       )}

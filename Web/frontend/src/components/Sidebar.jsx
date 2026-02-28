@@ -1,13 +1,12 @@
-import { useState, useEffect } from "react";
+// src/components/Sidebar.jsx
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   FaHome,
-  FaRegCalendarAlt,
   FaCogs,
   FaChevronDown,
   FaChevronLeft,
   FaSignOutAlt,
-  FaSeedling,
 } from "react-icons/fa";
 import "../css/sidebar.css";
 
@@ -17,7 +16,24 @@ import { auth } from "../config/firebase";
 const Sidebar = ({ isOpen, toggleSidebar }) => {
   const [activeDropdown, setActiveDropdown] = useState(null);
   const [userName, setUserName] = useState("");
+  const [isMobile, setIsMobile] = useState(false);
+
   const navigate = useNavigate();
+
+  // Detect mobile (match your CSS breakpoint)
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const apply = () => setIsMobile(!!mq.matches);
+
+    apply();
+    if (mq.addEventListener) mq.addEventListener("change", apply);
+    else mq.addListener(apply);
+
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener("change", apply);
+      else mq.removeListener(apply);
+    };
+  }, []);
 
   // Fetch current user's name
   useEffect(() => {
@@ -33,19 +49,24 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
     return () => unsub();
   }, []);
 
-  const menuItems = [
-    {
-      icon: <FaHome />,
-      label: "Home",
-      submenu: [{ label: "Dashboard", path: "/home" }],
-    },
-    {
-      icon: <FaCogs />,
-      label: "Settings",
-      submenu: [{ label: "ForgotPassword", path: "/forgotpassword" }],
-    },
-  ];
+  // Your menu structure stays the same
+  const menuItems = useMemo(
+    () => [
+      {
+        icon: <FaHome />,
+        label: "Home",
+        submenu: [{ label: "Dashboard", path: "/home" }],
+      },
+      {
+        icon: <FaCogs />,
+        label: "Settings",
+        submenu: [{ label: "ForgotPassword", path: "/forgotpassword" }],
+      },
+    ],
+    []
+  );
 
+  // Desktop: dropdown only when sidebar open
   const handleDropdown = (label) => {
     if (isOpen) setActiveDropdown((prev) => (prev === label ? null : label));
   };
@@ -65,9 +86,16 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
     }
   };
 
+  // ✅ Mobile tap behavior: go directly to the first submenu item
+  const handleMobileDirectNav = (item) => {
+    const firstPath =
+      item?.submenu && item.submenu.length ? item.submenu[0].path : item.path;
+    if (firstPath) handleNavigation(firstPath);
+  };
+
   return (
     <div className={`sidebar ${isOpen ? "open" : "closed"}`}>
-      {/* Top Section */}
+      {/* Top Section (desktop; mobile hidden via CSS) */}
       <div className="top_section">
         <button
           className="logo_toggle"
@@ -85,26 +113,34 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
           <li
             key={item.label}
             className={`nav_item ${item.submenu ? "has-dropdown" : ""}`}
+            // ✅ Desktop hover only
             onMouseEnter={() =>
-              !isOpen && item.submenu && setActiveDropdown(item.label)
+              !isMobile && !isOpen && item.submenu && setActiveDropdown(item.label)
             }
-            onMouseLeave={() => !isOpen && setActiveDropdown(null)}
+            onMouseLeave={() => !isMobile && !isOpen && setActiveDropdown(null)}
           >
             <div
               className="nav-item-content flex flex-row items-center"
-              onClick={() =>
-                item.submenu
-                  ? handleDropdown(item.label)
-                  : handleNavigation(item.path)
-              }
+              onClick={() => {
+                if (isMobile) {
+                  // ✅ Mobile: direct navigate, no dropdown
+                  handleMobileDirectNav(item);
+                  return;
+                }
+
+                // Desktop behavior (keep)
+                item.submenu ? handleDropdown(item.label) : handleNavigation(item.path);
+              }}
             >
               <span className="my-2" style={{ fontSize: 20 }}>
                 {item.icon}
               </span>
+
               {isOpen ? (
                 <>
                   <span className="link_text">{item.label}</span>
-                  {item.submenu && (
+                  {/* Desktop only caret */}
+                  {!isMobile && item.submenu && (
                     <FaChevronDown
                       className={`dropdown_icon ${
                         activeDropdown === item.label ? "open" : ""
@@ -113,11 +149,12 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
                   )}
                 </>
               ) : (
-                !item.submenu && <span className="tooltip">{item.label}</span>
+                !isMobile && !item.submenu && <span className="tooltip">{item.label}</span>
               )}
             </div>
 
-            {item.submenu && (
+            {/* ✅ Desktop submenu only (mobile direct navigation so no submenu UI) */}
+            {!isMobile && item.submenu && (
               <ul
                 className={`submenu ${
                   (isOpen && activeDropdown === item.label) ||
@@ -140,6 +177,7 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
           </li>
         ))}
 
+        {/* Logout */}
         <li
           className="nav_item"
           onClick={handleLogout}
@@ -153,7 +191,8 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
           </div>
         </li>
       </ul>
-      {/* Profile Section */}
+
+      {/* Profile Section (desktop; mobile hidden via CSS) */}
       <div className="profile_section w-full">
         <div className="profile_content">
           {isOpen && (

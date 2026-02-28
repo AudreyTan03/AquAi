@@ -3,14 +3,14 @@
 
 /* ===== Design tokens ===== */
 :root {
-  --sb-bg: #062a14; /* deep green */
+  --sb-bg: #062a14;
   --sb-bg-grad: radial-gradient(
     140% 70% at 0% 0%,
     #0b3c1e 0%,
     #062a14 50%,
     #03160b 100%
   );
-  --sb-elev: #0a3a1f; /* submenu surface */
+  --sb-elev: #0a3a1f;
   --sb-border: rgba(255, 255, 255, 0.08);
   --sb-text: #f3f6f9;
   --sb-dim: #cbd5e1;
@@ -22,23 +22,25 @@
   --radius: 12px;
   --shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
 
-  /* widths */
   --sb-open: 280px;
   --sb-closed: 80px;
 }
 
-/* ===== Container (fixed; compact) ===== */
+/* ✅ KEEP SIDEBAR VISIBLE ON SCROLL */
 .sidebar {
-  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, Segoe UI,
-    Roboto;
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   background: var(--sb-bg-grad);
   color: var(--sb-text);
 
-  /* stay visible while scrolling */
   width: var(--sb-open);
   z-index: 100;
+
+  /* ✅ make sidebar stick while scrolling */
+  position: sticky;
+  top: 0;
+  height: 100vh;
 
   display: grid;
   grid-template-rows: auto 1fr auto; /* header | nav | profile */
@@ -47,7 +49,6 @@
   transition: width 0.25s ease;
   will-change: width;
 
-  /* allow flyout submenus to overflow */
   overflow: visible;
 }
 .sidebar.closed {
@@ -56,8 +57,6 @@
 }
 
 /* ===== Top (logo + toggle) ===== */
-
-/* Header container stays as-is */
 .top_section {
   display: flex;
   align-items: center;
@@ -68,12 +67,11 @@
   backdrop-filter: saturate(120%) blur(6px);
 }
 
-/* Clean, transparent header toggle */
 .logo_toggle {
   width: 100%;
   display: flex;
   align-items: center;
-  justify-content: space-between; /* places chevron to the right */
+  justify-content: space-between;
   gap: 10px;
   padding: 8px 10px;
   background: transparent;
@@ -84,18 +82,13 @@
   -webkit-appearance: none;
   cursor: pointer;
 }
-.logo_toggle:hover {
-  background: var(--sb-hover);
-}
-.logo_toggle:focus {
-  outline: none;
-}
+.logo_toggle:hover { background: var(--sb-hover); }
+.logo_toggle:focus { outline: none; }
 .logo_toggle:focus-visible {
   outline: 3px solid rgba(52, 211, 153, 0.45);
   outline-offset: 3px;
 }
 
-/* Keep your existing logo style */
 .logo {
   margin: 0;
   font-size: 18px;
@@ -109,19 +102,14 @@
   display: inline-block;
 }
 
-/* Chevron indicator inside header */
 .collapse-icon {
   width: 16px;
   height: 16px;
   color: var(--sb-dim);
   transition: transform 0.2s ease, color 0.15s ease;
 }
-.logo_toggle:hover .collapse-icon {
-  color: var(--sb-text);
-}
-.collapse-icon.flip {
-  transform: rotate(180deg);
-}
+.logo_toggle:hover .collapse-icon { color: var(--sb-text); }
+.collapse-icon.flip { transform: rotate(180deg); }
 
 .bars {
   font-size: 16px;
@@ -137,31 +125,28 @@
   transform: translateY(-1px);
 }
 
-/* ===== Nav list (scrolls; fills middle area) ===== */
+/* ✅ NAV LIST SCROLLS INSIDE SIDEBAR (so Home/Settings/Logout remain accessible) */
 .sidebar > ul,
 .nav_list {
   list-style: none;
   margin: 0;
   padding: 8px 6px 12px;
+
+  /* ✅ only the menu scrolls, not the whole page */
   overflow-y: auto;
+  max-height: 100%;
+
   scrollbar-width: thin;
 }
-.sidebar > ul::-webkit-scrollbar {
-  width: 8px;
-}
+.sidebar > ul::-webkit-scrollbar { width: 8px; }
 .sidebar > ul::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.12);
   border-radius: 8px;
 }
 
 /* ===== Items ===== */
-.nav_item {
-  padding: 0 10px;
-  position: relative;
-}
-.nav_item:hover {
-  background: transparent;
-}
+.nav_item { padding: 0 10px; position: relative; }
+.nav_item:hover { background: transparent; }
 
 .nav-item-content {
   display: flex;
@@ -172,22 +157,15 @@
   border-radius: var(--radius);
   transition: background 0.16s ease, color 0.16s ease;
   outline: none;
-  min-height: 44px; /* comfortable touch target */
+  min-height: 44px;
 }
-.sidebar.closed .nav-item-content {
-  justify-content: center;
-}
-.nav_item:hover .nav-item-content {
-  background: var(--sb-hover);
-}
+.sidebar.closed .nav-item-content { justify-content: center; }
+.nav_item:hover .nav-item-content { background: var(--sb-hover); }
 .nav-item-content:focus-visible {
   box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.35) inset;
 }
 
-/* Optional active */
-.nav_item.active .nav-item-content {
-  background: var(--sb-active);
-}
+.nav_item.active .nav-item-content { background: var(--sb-active); }
 .nav_item.active::before {
   content: "";
   position: absolute;
@@ -199,7 +177,6 @@
   background: var(--sb-accent);
 }
 
-/* Icons */
 .nav-item-content svg {
   width: 20px;
   height: 20px;
@@ -207,11 +184,8 @@
   color: var(--sb-icon);
   transition: color 0.16s ease, transform 0.12s ease;
 }
-.nav-item-content:hover svg {
-  color: #eafff5;
-}
+.nav-item-content:hover svg { color: #eafff5; }
 
-/* Labels */
 .link_text {
   font-size: 14px;
   font-weight: 600;
@@ -220,7 +194,6 @@
   color: var(--sb-text);
 }
 
-/* Chevron */
 .dropdown_icon {
   margin-left: auto;
   width: 14px;
@@ -228,19 +201,12 @@
   color: var(--sb-muted);
   transition: transform 0.25s ease, color 0.2s ease;
 }
-.nav_item:hover .dropdown_icon {
-  color: var(--sb-dim);
-}
-.dropdown_icon.open {
-  transform: rotate(180deg);
-}
+.nav_item:hover .dropdown_icon { color: var(--sb-dim); }
+.dropdown_icon.open { transform: rotate(180deg); }
 
-/* Keep pointer on parents with dropdown (no JS change) */
-.nav_item.has-dropdown .nav-item-content {
-  cursor: pointer;
-}
+.nav_item.has-dropdown .nav-item-content { cursor: pointer; }
 
-/* ===== Submenu (functions preserved) ===== */
+/* ===== Submenu ===== */
 .submenu {
   list-style: none;
   padding-left: 0;
@@ -255,10 +221,9 @@
   padding-top: 0;
   padding-bottom: 0;
   margin-top: 0;
-  transition: max-height 0.3s ease, opacity 0.25s ease, padding 0.25s ease,
-    margin 0.25s ease;
+  transition: max-height 0.3s ease, opacity 0.25s ease, padding 0.25s ease, margin 0.25s ease;
 
-  pointer-events: none; /* not clickable when hidden */
+  pointer-events: none;
 }
 .submenu.show {
   max-height: 500px;
@@ -269,12 +234,8 @@
   pointer-events: auto;
 }
 
-/* Indented submenu when sidebar is open */
-.sidebar.open .submenu {
-  margin-left: 14px;
-}
+.sidebar.open .submenu { margin-left: 14px; }
 
-/* Flyout submenu when collapsed (support both .closed and .close) */
 .sidebar.closed .submenu,
 .sidebar.close .submenu {
   position: absolute;
@@ -290,14 +251,10 @@
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
-/* Extra: never clip flyouts */
 .sidebar,
 .sidebar > ul,
-.nav_item {
-  overflow: visible;
-}
+.nav_item { overflow: visible; }
 
-/* Submenu items */
 .submenu_item {
   font-size: 13px;
   padding: 10px 12px;
@@ -331,13 +288,11 @@
   box-shadow: var(--shadow);
   display: none;
 }
-.sidebar.closed .nav_item:hover .tooltip {
-  display: block;
-}
+.sidebar.closed .nav_item:hover .tooltip { display: block; }
 
-/* ===== Profile (pinned; compact) ===== */
+/* ✅ Profile pinned at bottom ALWAYS */
 .profile_section {
-  position: sticky !important; /* override absolute in JSX if present */
+  position: sticky !important;
   bottom: 0;
   padding: 14px;
   border-top: 1px solid var(--sb-border);
@@ -373,38 +328,159 @@
   color: var(--sb-muted);
 }
 
-/* ===== Main content offset & gutter (restores spacing) ===== */
+/* ===== Main content offset & gutter ===== */
 .main-content {
-  padding-left: 16px; /* subtle gutter next to sidebar */
+  padding-left: 16px;
   min-height: 100vh;
   transition: margin-left 0.25s ease;
 }
 .main-content.compact {
-  margin-left: var(--sb-closed); /* when sidebar is collapsed */
+  margin-left: var(--sb-closed);
 }
 
-/* Optional: larger gutter on wider screens */
 @media (min-width: 640px) {
-  .main-content {
-    padding-left: 20px;
-  }
+  .main-content { padding-left: 20px; }
 }
 @media (min-width: 1024px) {
-  .main-content {
-    padding-left: 28px;
-  }
+  .main-content { padding-left: 28px; }
 }
 
 /* ===== Responsive ===== */
 @media (max-width: 768px) {
-  .sidebar {
-    width: var(--sb-closed);
-  }
+  .sidebar { width: var(--sb-closed); }
   .sidebar.open {
     width: var(--sb-open);
     z-index: 1000;
   }
-  .sidebar.closed .profile_info {
-    display: none;
+  .sidebar.closed .profile_info { display: none; }
+}
+
+/* =========================================
+   FORCE SIDEBAR TO BOTTOM ON MOBILE
+   (paste at the VERY BOTTOM of sidebar.css)
+   ========================================= */
+@media (max-width: 768px) {
+  .sidebar,
+  .sidebar.open,
+  .sidebar.closed {
+    position: fixed !important;
+
+    top: auto !important;     /* ✅ kill top pin */
+    bottom: 0 !important;     /* ✅ force bottom */
+
+    left: 0 !important;
+    right: 0 !important;
+
+    width: 100% !important;
+    height: 72px !important;
+
+    margin: 0 !important;
+    border-radius: 0 !important;
+
+    border-right: none !important;
+    border-top: 1px solid var(--sb-border) !important;
+
+    z-index: 99999 !important;
+
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  /* remove the desktop grid layout on mobile */
+  .sidebar {
+    grid-template-rows: none !important;
+  }
+
+  /* hide desktop-only parts */
+  .top_section,
+  .profile_section {
+    display: none !important;
+  }
+
+  /* horizontal nav */
+  .sidebar > ul {
+    width: 100% !important;
+
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-around !important;
+
+    padding: 0 10px !important;
+    margin: 0 !important;
+
+    overflow: visible !important;
+  }
+
+  .nav_item {
+    flex: 1 !important;
+    display: flex !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
+  .nav-item-content {
+    width: 52px !important;
+    height: 52px !important;
+    padding: 0 !important;
+
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+
+    border-radius: 16px !important;
+  }
+
+  /* hide desktop text + chevron */
+  .link_text,
+  .dropdown_icon,
+  .tooltip {
+    display: none !important;
+  }
+
+  /* submenu popup ABOVE the bottom bar */
+  .submenu {
+    position: absolute !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+
+    bottom: 78px !important; /* ✅ above bottom bar */
+    top: auto !important;
+
+    min-width: 220px !important;
+    max-width: 280px !important;
+
+    border-radius: 14px !important;
+    border: 1px solid var(--sb-border) !important;
+    background: var(--sb-elev) !important;
+    box-shadow: var(--shadow) !important;
+
+    padding: 8px !important;
+
+    opacity: 0 !important;
+    pointer-events: none !important;
+    max-height: none !important;
+  }
+
+  .submenu.show {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  /* ✅ IMPORTANT: give page space so it won’t be covered by bottom nav */
+  .main-content {
+    padding-bottom: 92px !important;
+  }
+}
+
+/* Disable hover behaviors on touch screens */
+@media (hover: none) and (pointer: coarse) {
+  .nav_item:hover .nav-item-content {
+    background: transparent !important;
+  }
+  .submenu {
+    display: none !important; /* mobile uses direct nav */
   }
 }

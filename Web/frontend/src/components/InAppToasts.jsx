@@ -1,94 +1,96 @@
+// src/components/InAppToasts.jsx
 import React from "react";
+import "../css/inapp-toasts.css";
+
+const TONE = {
+  info: { label: "Info", icon: "📡", cls: "toast--info" },
+  warn: { label: "Warning", icon: "⚠️", cls: "toast--warn" },
+  ok: { label: "Healthy", icon: "✅", cls: "toast--ok" },
+};
+
+const stripLeadingEmoji = (text) =>
+  String(text || "")
+    .replace(/^\s*([\p{Extended_Pictographic}\uFE0F\u200D]+)\s*/u, "")
+    .trim();
+
+const splitBullets = (msg) => {
+  const s = String(msg || "").trim();
+  const parts = s
+    .split(/\n|•/g)
+    .map((p) => stripLeadingEmoji(p.trim()))
+    .filter(Boolean);
+  return parts;
+};
 
 export default function InAppToasts({ items = [] }) {
   return (
-    <div style={styles.wrap} aria-live="polite" aria-atomic="true">
-      {items.map((n) => (
-        <div
-          key={n.id}
-          style={{
-            ...styles.toast,
-            ...(n.type === "warn"
-              ? styles.warn
-              : n.type === "ok"
-              ? styles.ok
-              : styles.info),
-          }}
-          onClick={() => n.onClose?.(n.id)}
-          role="status"
-        >
-          <div style={styles.row}>
-            <span style={styles.icon}>
-              {n.type === "warn" ? "⚠️" : n.type === "ok" ? "✅" : "📡"}
-            </span>
-            <span style={styles.message}>{n.message}</span>
+    <div className="toasts" aria-live="polite" aria-atomic="true">
+      {items.map((n) => {
+        const tone = TONE[n.type] || TONE.info;
+        const title = n.title || "Monitoring update";
+
+        const parts = splitBullets(n.message);
+        const shown = parts.length > 1 ? parts.slice(0, 4) : parts;
+        const hidden = Math.max(0, parts.length - shown.length);
+
+        return (
+          <div
+            key={n.id}
+            className={`toast ${tone.cls}`}
+            role="status"
+            onClick={() => n.onClose?.(n.id)}
+          >
+            <div className="toast__bar" />
+
+            <div className="toast__body">
+              <div className="toast__top">
+                <div className="toast__badge" aria-hidden="true">
+                  <span className="toast__icon">{tone.icon}</span>
+                </div>
+
+                <div className="toast__text">
+                  <div className="toast__titleRow">
+                    <div className="toast__title">{title}</div>
+                    <span className="toast__pill">{tone.label}</span>
+                  </div>
+
+                  <div className="toast__message">
+                    {shown.length <= 1 ? (
+                      <span>{shown[0] || ""}</span>
+                    ) : (
+                      <>
+                        <ul className="toast__list">
+                          {shown.map((p, i) => (
+                            <li key={i} className="toast__item">
+                              <span className="toast__dot" aria-hidden="true" />
+                              <span className="toast__line">{p}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        {hidden > 0 && <div className="toast__more">+ {hidden} more…</div>}
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="toast__close"
+                  aria-label="Dismiss"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    n.onClose?.(n.id);
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="toast__footer">Click to dismiss</div>
+            </div>
           </div>
-          {/* <div style={styles.hint}>Click to dismiss</div> */}
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
-
-const styles = {
-  wrap: {
-    position: "fixed",
-    top: 16,
-    right: 16,
-    zIndex: 2147483647,
-    pointerEvents: "none",
-    display: "flex",
-    flexDirection: "column",
-    gap: 12,
-    width: 340,
-    maxWidth: "90vw",
-  },
-
-  toast: {
-    pointerEvents: "auto",
-    padding: "14px 16px",
-    borderRadius: 14,
-    fontSize: 14,
-    lineHeight: 1.35,
-    background: "#fff",
-    border: "1px solid rgba(0,0,0,0.08)",
-    boxShadow: "0 12px 30px rgba(0,0,0,0.14)",
-    cursor: "pointer",
-
-    /* animation */
-    animation: "toastIn 0.35s ease-out",
-  },
-
-  row: {
-    display: "flex",
-    gap: 10,
-    alignItems: "flex-start",
-  },
-
-  icon: {
-    fontSize: 18,
-    lineHeight: "18px",
-  },
-
-  message: {
-    flex: 1,
-  },
-
-  hint: {
-    marginTop: 6,
-    fontSize: 11,
-    color: "#6b7280",
-  },
-
-  info: {
-    borderLeft: "6px solid #3b82f6",
-  },
-
-  warn: {
-    borderLeft: "6px solid #f59e0b",
-  },
-
-  ok: {
-    borderLeft: "6px solid #16a34a",
-  },
-};
