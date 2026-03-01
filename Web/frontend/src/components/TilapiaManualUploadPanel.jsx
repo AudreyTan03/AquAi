@@ -1,7 +1,6 @@
 // src/components/TilapiaManualUploadPanel.jsx
 import React, { useEffect, useRef, useState } from "react";
-import { uploadTilapiaManualImage } from "../utils/uploadTilapiaManual";
-import { tilapiaDetection } from "../utils/roboflowService";
+import { processTilapiaManualImage } from "../utils/uploadTilapiaManual";
 import "../css/tilapiaUploadPanel.css";
 
 export default function TilapiaManualUploadPanel() {
@@ -38,13 +37,23 @@ export default function TilapiaManualUploadPanel() {
     setProgress(0);
     setProgressUnknown(false);
 
-    // ✅ lets user re-pick the same file again
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const handleFiles = (files) => {
     if (!files || !files.length) return;
     const f = files[0];
+
+    if (!f.type?.startsWith("image/")) {
+      setError("Please select an image file.");
+      setSelectedFile(null);
+      setResult(null);
+      setProgress(0);
+      setProgressUnknown(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
     setSelectedFile(f);
     setResult(null);
     setError(null);
@@ -59,30 +68,25 @@ export default function TilapiaManualUploadPanel() {
     e.stopPropagation();
     setIsDragging(true);
   };
+
   const onDragEnter = (e) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(true);
   };
+
   const onDragLeave = (e) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
   };
+
   const onDrop = (e) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
     handleFiles(e.dataTransfer.files);
   };
-
-  const fileToBase64 = (file) =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
 
   const handleUpload = async () => {
     if (!selectedFile) {
@@ -102,21 +106,31 @@ export default function TilapiaManualUploadPanel() {
         setProgress((p) => Math.min(90, p + Math.random() * 10));
       }, 120);
 
-      const imageBase64 = await fileToBase64(selectedFile);
-      const detectionResult = await tilapiaDetection(imageBase64);
-      setResult(detectionResult);
+      const res = await processTilapiaManualImage(selectedFile);
 
-      await uploadTilapiaManualImage(selectedFile);
+      setResult({
+        health: res.health,           // Healthy/Unhealthy/Unknown
+        disease: res.disease,         // disease label or null
+        diagnosis: res.diagnosis,     // display text
+        size: "—",
+        counts: res.counts,
+        annotatedImage: res.annotatedImage || res.imageUrl || null,
+        filename: res.filename,
+        imageUrl: res.imageUrl,
+      });
 
       setProgressUnknown(false);
       setProgress(100);
 
-      // ✅ optional: clear the file selection, but keep result visible
       setSelectedFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (err) {
       console.error(err);
-      setError("Upload/Detection failed. Check console for details.");
+      setError(
+        err?.message
+          ? `Upload/Detection failed: ${err.message}`
+          : "Upload/Detection failed. Check console for details."
+      );
       setProgressUnknown(false);
       setProgress(0);
     } finally {
@@ -163,7 +177,6 @@ export default function TilapiaManualUploadPanel() {
           {loading ? "Processing…" : "Upload & Detect"}
         </button>
 
-        {/* ✅ show clear button when there's something to clear */}
         {(selectedFile || result || error) && (
           <button
             className="upload-btn upload-btn--ghost"
@@ -190,13 +203,32 @@ export default function TilapiaManualUploadPanel() {
 
           <div className="upload-result-grid">
             <div className="upload-metric">
-              <span className="upload-label">Diagnosis</span>
-              <span className="upload-value">{result.diagnosis}</span>
+              <span className="upload-label">Health</span>
+              <span className="upload-value">{result.health}</span>
             </div>
 
             <div className="upload-metric">
-              <span className="upload-label">Size</span>
-              <span className="upload-value">{result.size}</span>
+              <span className="upload-label">Disease</span>
+              <span className="upload-value">{result.disease || "—"}</span>
+            </div>
+          </div>
+
+          <div className="upload-result-grid" style={{ marginTop: 10 }}>
+            <div className="upload-metric">
+              <span className="upload-label">Healthy</span>
+              <span className="upload-value">{result.counts?.healthy ?? 0}</span>
+            </div>
+            <div className="upload-metric">
+              <span className="upload-label">Aeromonas</span>
+              <span className="upload-value">{result.counts?.bacterialAeromonas ?? 0}</span>
+            </div>
+            <div className="upload-metric">
+              <span className="upload-label">Streptococcus</span>
+              <span className="upload-value">{result.counts?.streptococcus ?? 0}</span>
+            </div>
+            <div className="upload-metric">
+              <span className="upload-label">TiLV</span>
+              <span className="upload-value">{result.counts?.tilv ?? 0}</span>
             </div>
           </div>
 

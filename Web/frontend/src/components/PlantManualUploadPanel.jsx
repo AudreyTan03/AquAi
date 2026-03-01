@@ -1,10 +1,11 @@
 // src/components/PlantManualUploadPanel.jsx
-import React, { useEffect, useState } from "react";
-import { uploadPlantManualImage } from "../utils/uploadPlantManual";
-import { plantHealthDetection } from "../utils/roboflowService";
+import React, { useEffect, useRef, useState } from "react";
+import { processPlantManualImage } from "../utils/uploadPlantManual";
 import "../css/tilapiaUploadPanel.css"; // reuse your upload panel CSS
 
 export default function PlantManualUploadPanel({ onResult }) {
+  const fileInputRef = useRef(null);
+
   const [isDragging, setIsDragging] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
 
@@ -14,7 +15,6 @@ export default function PlantManualUploadPanel({ onResult }) {
   const [progress, setProgress] = useState(0);
   const [progressUnknown, setProgressUnknown] = useState(false);
 
-  // optional UI result preview (like your tilapia upload result UI)
   const [result, setResult] = useState(null);
 
   useEffect(() => {
@@ -30,9 +30,29 @@ export default function PlantManualUploadPanel({ onResult }) {
     };
   }, []);
 
+  const clearAll = () => {
+    setSelectedFile(null);
+    setResult(null);
+    setError(null);
+    setProgress(0);
+    setProgressUnknown(false);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
   const handleFiles = (files) => {
     if (!files || !files.length) return;
     const f = files[0];
+
+    if (!f.type?.startsWith("image/")) {
+      setError("Please select an image file.");
+      setSelectedFile(null);
+      setResult(null);
+      setProgress(0);
+      setProgressUnknown(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
     setSelectedFile(f);
     setError(null);
     setResult(null);
@@ -64,14 +84,6 @@ export default function PlantManualUploadPanel({ onResult }) {
     handleFiles(e.dataTransfer.files);
   };
 
-  const toBase64 = (file) =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-
   const handleUploadAndDetect = async () => {
     if (!selectedFile) {
       setError("Please select an image first.");
@@ -82,6 +94,7 @@ export default function PlantManualUploadPanel({ onResult }) {
     try {
       setLoading(true);
       setError(null);
+      setResult(null);
       setProgress(0);
       setProgressUnknown(true);
 
@@ -89,34 +102,35 @@ export default function PlantManualUploadPanel({ onResult }) {
         setProgress((p) => Math.min(90, p + Math.random() * 10));
       }, 120);
 
-      // ✅ Upload to plant_manual/ (NOT logged)
-      const uploadRes = await uploadPlantManualImage(selectedFile);
-
-      // ✅ Detect plant health (use URL workflow)
-      const detectRes = await plantHealthDetection(uploadRes.imageUrl);
-
-      // You can decide what "health" means based on predictions
-      const health =
-        detectRes?.predictions?.length > 0 ? "Unhealthy" : "Healthy";
+      // ✅ SAME PIPELINE AS uploadPlant.js but uploads to plant_manual/
+      const res = await processPlantManualImage(selectedFile);
 
       const final = {
-        health,
-        annotatedImage: detectRes.annotatedImage,
-        imageUrl: uploadRes.imageUrl,
+        health: res.health,
+        counts: res.counts,
+        annotatedImage: res.annotatedImage || res.imageUrl,
+        imageUrl: res.imageUrl,
+        filename: res.filename,
+        predictions: res.predictions,
       };
 
       setResult(final);
 
-      if (onResult) onResult({ health });
+      if (onResult) onResult({ health: res.health });
 
       setProgressUnknown(false);
       setProgress(100);
 
       // optional: clear selected file after success
-      // setSelectedFile(null);
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (err) {
       console.error(err);
-      setError("Failed to upload/detect plant image.");
+      setError(
+        err?.message
+          ? `Failed to upload/detect plant image: ${err.message}`
+          : "Failed to upload/detect plant image."
+      );
       setProgressUnknown(false);
       setProgress(0);
     } finally {
@@ -138,6 +152,7 @@ export default function PlantManualUploadPanel({ onResult }) {
         <p className="drop-sub">or</p>
 
         <input
+          ref={fileInputRef}
           id="plant-manual-file"
           type="file"
           accept="image/*"
@@ -157,20 +172,29 @@ export default function PlantManualUploadPanel({ onResult }) {
         )}
       </div>
 
-      <button
-        className="upload-btn"
-        onClick={handleUploadAndDetect}
-        disabled={loading}
-      >
-        {loading ? "Processing…" : "Upload & Detect"}
-      </button>
+      <div className="upload-actions">
+        <button
+          className="upload-btn"
+          onClick={handleUploadAndDetect}
+          disabled={loading}
+        >
+          {loading ? "Processing…" : "Upload & Detect"}
+        </button>
+
+        {(selectedFile || result || error) && (
+          <button
+            className="upload-btn upload-btn--ghost"
+            type="button"
+            onClick={clearAll}
+            disabled={loading}
+          >
+            Clear
+          </button>
+        )}
+      </div>
 
       {(loading || progress > 0) && (
-        <div
-          className="progress"
-          role="progressbar"
-          data-unknown={progressUnknown}
-        >
+        <div className="progress" role="progressbar" data-unknown={progressUnknown}>
           <div
             className="progress-bar"
             style={{ "--val": progressUnknown ? 0 : progress / 100 }}
@@ -180,7 +204,6 @@ export default function PlantManualUploadPanel({ onResult }) {
 
       {error && <p className="error-msg">{error}</p>}
 
-      {/* Optional result UI */}
       {result && (
         <div className="upload-result">
           <div className="upload-result-title">Detection Result</div>
@@ -189,6 +212,16 @@ export default function PlantManualUploadPanel({ onResult }) {
             <div className="upload-metric">
               <div className="upload-label">Health</div>
               <div className="upload-value">{result.health}</div>
+            </div>
+
+            <div className="upload-metric">
+              <div className="upload-label">Healthy Count</div>
+              <div className="upload-value">{result.counts?.healthy ?? 0}</div>
+            </div>
+
+            <div className="upload-metric">
+              <div className="upload-label">Unhealthy Count</div>
+              <div className="upload-value">{result.counts?.unhealthy ?? 0}</div>
             </div>
           </div>
 
