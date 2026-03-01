@@ -31,7 +31,7 @@
 }
 
 *{ box-sizing: border-box; }
-html, body { height: 100%; }
+html, body { height: 100%; width: 100%; }
 body{
   margin:0;
   font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
@@ -39,6 +39,25 @@ body{
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* ✅ Prevent sideways scroll from grids/tables */
+html, body{ overflow-x: hidden; }
+
+/* ✅ important: prevent grid children from overflowing horizontally */
+.tilapia-wrap,
+.plant-wrap,
+.tilapia-top,
+.plant-top,
+.tilapia-split,
+.plant-split,
+.tilapia-card,
+.plant-card,
+.tilapia-logs-card,
+.plant-logs-card,
+.tilapia-table-wrap,
+.plant-table-wrap{
+  min-width: 0;
 }
 
 /* ===== Embedded container (transparent) ===== */
@@ -59,11 +78,12 @@ body{
   width:100%;
   background: radial-gradient(1200px 600px at 0% -10%, #f0fff5 0%, transparent 40%), var(--surface);
   border-radius: var(--radius);
-  padding: clamp(22px, 2.6vw, 40px);
+  padding: clamp(16px, 2.2vw, 28px);
   box-shadow: var(--shadow-1);
   border: 1px solid hsl(var(--border));
   transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
   position:relative;
+  overflow: hidden;
 }
 .tilapia-card:hover,
 .plant-card:hover{
@@ -83,11 +103,23 @@ body{
   text-align:center;
   margin: 0 0 var(--space-5);
 }
-p{ font-size: var(--fs-200); line-height: 1.6; color:#f3f3f3; }
+
+/* ✅ your old p color was too light in light mode */
+p{ font-size: var(--fs-200); line-height: 1.6; color:#1f2937; }
 small, .muted{ font-size: var(--fs-100); color: var(--muted); }
 
 /* ===== Inputs / buttons ===== */
-.file-input{ position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+.file-input{
+  position:absolute;
+  width:1px;
+  height:1px;
+  padding:0;
+  margin:-1px;
+  overflow:hidden;
+  clip:rect(0 0 0 0);
+  white-space:nowrap;
+  border:0;
+}
 
 .file-input-label{
   display:flex;
@@ -127,7 +159,10 @@ small, .muted{ font-size: var(--fs-100); color: var(--muted); }
   transition: background .2s ease, transform .06s ease, box-shadow .2s ease;
   box-shadow: 0 8px 18px rgba(35,35,59,.12);
 }
-.upload-btn:hover:not(:disabled){ background:#2f2f54; box-shadow: 0 12px 28px rgba(35,35,59,.18); }
+.upload-btn:hover:not(:disabled){
+  background:#2f2f54;
+  box-shadow: 0 12px 28px rgba(35,35,59,.18);
+}
 .upload-btn:active:not(:disabled){ transform: translateY(1px); }
 .upload-btn:focus-visible{
   outline:none;
@@ -138,6 +173,31 @@ small, .muted{ font-size: var(--fs-100); color: var(--muted); }
   color:#9ca3af;
   cursor:not-allowed;
   box-shadow:none;
+}
+
+/* ✅ Upload + Clear row (responsive) */
+.upload-actions{
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+.upload-actions .upload-btn{
+  margin-top: 0;
+  flex: 1 1 220px;
+  max-width: 520px;
+}
+
+.upload-btn--ghost{
+  background: #ffffff !important;
+  color: #0b1720 !important;
+  border: 1px solid hsl(var(--border)) !important;
+  box-shadow: none !important;
+}
+.upload-btn--ghost:hover:not(:disabled){
+  background: #f8fafc !important;
 }
 
 /* ===== Feedback ===== */
@@ -157,7 +217,7 @@ small, .muted{ font-size: var(--fs-100); color: var(--muted); }
   animation: shake .35s ease;
 }
 
-/* ===== Result ===== */
+/* ===== Result (legacy) ===== */
 .result-section{
   margin-top: var(--space-5);
   background: #eef9f0;
@@ -185,12 +245,70 @@ small, .muted{ font-size: var(--fs-100); color: var(--muted); }
   animation: popIn .35s ease both;
 }
 
+/* ✅ Upload-result UI (used by your panels) */
+.upload-result{
+  margin-top: var(--space-4);
+  border: 1px solid #d9f1dc;
+  background: #eef9f0;
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: inset 0 0 0 1px rgba(13,72,18,.05);
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  animation: fadeInUp .45s ease both;
+}
+.upload-result-title{
+  font-weight: 900;
+  color: var(--brand-strong);
+  letter-spacing: .2px;
+}
+.upload-result-grid{
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.upload-metric{
+  background: #ffffff;
+  border: 1px solid #e6efe7;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.upload-label{
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+.upload-value{
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.upload-annotated{
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid #e6efe7;
+  background: #ffffff;
+  box-shadow: 0 10px 22px rgba(2,8,23,.08);
+  max-height: 280px;
+  object-fit: contain;
+}
+
 /* === Dropzone === */
 .dropzone{
   display:grid;
   gap: var(--space-3);
   place-items:center;
-  padding: clamp(18px, 2.2vw, 28px);
+  padding: clamp(16px, 2vw, 24px);
   border-radius: 14px;
   border: 1.5px dashed hsl(var(--border));
   background:
@@ -271,12 +389,12 @@ small, .muted{ font-size: var(--fs-100); color: var(--muted); }
   *{ animation: none !important; transition: none !important; }
 }
 
-/* ===== Dark mode (keeps card readable, stays transparent around it) ===== */
+/* ===== Dark mode ===== */
 @media (prefers-color-scheme: dark){
   :root{
-    --bg: #ebfbe8;
-    --surface:#314731;
-    --surface-alt:#0b1326;
+    --bg: #0b1326;
+    --surface:#0f1f14;
+    --surface-alt:#0f1f14;
     --text:#e5e7eb;
     --muted:#94a3b8;
     --border: 218 20% 22%;
@@ -289,7 +407,8 @@ small, .muted{ font-size: var(--fs-100); color: var(--muted); }
   }
   .tilapia-title,
   .plant-title{ color:#86efac; }
-  .result-section{
+  .result-section,
+  .upload-result{
     background: #0f1f14;
     border-color: #12361d;
   }
@@ -301,91 +420,116 @@ small, .muted{ font-size: var(--fs-100); color: var(--muted); }
   }
   .progress{ background: color-mix(in oklab, hsl(var(--border)) 65%, #425640); }
   .progress-bar{ background: linear-gradient(90deg, #22c55e, #16a34a); }
+  .upload-metric{
+    background: rgba(255,255,255,.02);
+    border-color: hsl(var(--border));
+  }
 }
 
-/* ====== RIGHT-SIDE RESULTS LAYOUT (NEW) ====== */
-.tilapia-grid,
-.plant-grid{
+/* ====== TOP GRID (TilapiaScreen.jsx / PlantScreen.jsx) ====== */
+.tilapia-top.tilapia-split,
+.plant-top.plant-split{
   display: grid;
-  grid-template-columns: 1fr minmax(320px, 420px);
-  gap: 24px;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
   align-items: start;
-}
-@media (max-width: 900px){
-  .tilapia-grid,
-  .plant-grid{ grid-template-columns: 1fr; }
-}
-.tilapia-left,
-.plant-left{
-  display: grid;
-  align-content: start;
-  gap: 14px;
-}
-.tilapia-right,
-.plant-right{
-  background: #f7fbf8;
-  border: 1px solid hsl(var(--border));
-  border-radius: 12px;
-  padding: 16px;
-  box-shadow: var(--shadow-1);
-}
-.tilapia-right .result-section,
-.plant-right .result-section{
-  margin-top: 0;
-  box-shadow: none;
-  border: 0;
-  background: transparent;
-  padding: 0;
-}
-.tilapia-right .result-section h2,
-.plant-right .result-section h2{ text-align: left; }
-.result-empty{
-  display: grid;
-  gap: 6px;
-  padding: 8px 2px;
-}
-.result-empty h3{
-  margin: 0;
-  font-size: clamp(1.05rem, .6vw + .95rem, 1.25rem);
-  color: var(--brand-strong);
-  font-weight: 800;
-}
-.tilapia-right .annotated-img,
-.plant-right .annotated-img{
   width: 100%;
-  height: auto;
-  display: block;
-  border-radius: 10px;
+  min-width: 0;
+}
+@media (max-width: 1100px){
+  .tilapia-top.tilapia-split,
+  .plant-top.plant-split{
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ====== Logs card/table responsive helpers (optional) ====== */
+.tilapia-logs-card,
+.plant-logs-card{
+  width: 100%;
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: clamp(14px, 2vw, 22px);
+  border: 1px solid hsl(var(--border));
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+
+.tilapia-table-wrap,
+.plant-table-wrap{
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 12px;
+  border: 1px solid hsl(var(--border));
+  background: var(--surface);
 }
 
 /* ===== Responsive Latest Image (Plant + Tilapia) ===== */
 .plant-latest-img,
 .tilapia-latest-img{
   display: block;
-
-  /* full width on small screens, capped on desktop */
   width: 100%;
-  max-width: min(860px, 100%);
-
-  /* responsive height: adapts to screen size */
+  max-width: 100%;
   height: clamp(220px, 42vw, 460px);
-
-  /* choose:
-     contain = no cropping
-     cover   = fills frame (may crop) */
   object-fit: contain;
-
   margin: 0 auto;
   border-radius: 12px;
   background: #fff;
   box-shadow: var(--shadow-1);
 }
 
-/* Optional: make it a bit shorter on tiny devices */
-@media (max-width: 420px){
+/* ===== ✅ MOBILE FIXES (this solves your screenshot issue) ===== */
+@media (max-width: 520px){
+
+  /* ✅ add bottom space so fixed bottom nav won’t cover content */
+  .tilapia-wrap,
+  .plant-wrap{
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+
+  /* smaller card padding on mobile */
+  .tilapia-card,
+  .plant-card,
+  .tilapia-logs-card,
+  .plant-logs-card{
+    padding: 12px !important;
+    border-radius: 14px;
+  }
+
+  /* ✅ IMPORTANT: don’t force tall image height on phone */
   .plant-latest-img,
   .tilapia-latest-img{
-    height: 210px;
+    height: auto !important;
+    max-height: 240px;
+    object-fit: contain;
+  }
+
+  /* result images also limited */
+  .upload-annotated,
+  .annotated-img{
+    max-height: 220px;
+    object-fit: contain;
+  }
+
+  /* upload result grid becomes 1 column */
+  .upload-result-grid{
+    grid-template-columns: 1fr !important;
+  }
+
+  /* stack Upload/Clear buttons */
+  .upload-actions{
+    flex-direction: column;
+  }
+  .upload-actions .upload-btn{
+    max-width: none;
   }
 }
 
+/* Optional: tiny devices */
+@media (max-width: 420px){
+  .plant-latest-img,
+  .tilapia-latest-img{
+    max-height: 210px;
+  }
+}

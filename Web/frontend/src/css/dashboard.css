@@ -759,3 +759,189 @@
   flex-direction: column;
   gap: 14px;
 }
+
+/* =========================================================
+   ✅ RESPONSIVE ONLY FOR:
+   - Tilapia Detection section
+   - Plant Health Detection section
+   - Charts section
+   (Does NOT change your metric cards sizing)
+   ========================================================= */
+
+/* ---------- Shared: Detection wrappers ---------- */
+/* These apply when TilapiaScreen / PlantScreen are inside your .calendar-section */
+.calendar-section .tilapia-wrap,
+.calendar-section .plant-wrap{
+  width: 100%;
+  max-width: 100%;
+}
+
+/* Make the split layout not overflow */
+.calendar-section .tilapia-split,
+.calendar-section .plant-split{
+  width: 100%;
+  max-width: 100%;
+}
+
+/* Make images responsive inside detection cards */
+.calendar-section .tilapia-img-wrap,
+.calendar-section .plant-img-wrap{
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+.calendar-section .tilapia-latest-img,
+.calendar-section .plant-latest-img{
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  display: block;
+  object-fit: contain;
+}
+
+/* Make upload panel never force wide layout */
+.calendar-section .t-upload-panel{
+  width: 100%;
+  max-width: 100%;
+}
+
+/* Make upload buttons flexible */
+.calendar-section .upload-actions{
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.calendar-section .upload-actions .upload-btn{
+  width: 100% !important;
+  max-width: 100% !important;
+  flex: 1 1 160px;
+}
+
+/* ---------- Tilapia logs table: responsive ---------- */
+.calendar-section .tilapia-table-wrap{
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* On smaller screens: remove forced 860px */
+@media (max-width: 900px){
+  .calendar-section .tilapia-table{
+    min-width: 720px;
+  }
+}
+@media (max-width: 520px){
+  .calendar-section .tilapia-table{
+    min-width: 640px;
+  }
+
+  /* make thumb + text not too wide */
+  .calendar-section .t-thumb{
+    width: 46px;
+    height: 46px;
+    border-radius: 10px;
+  }
+  .calendar-section .t-pic-meta{
+    min-width: 180px;
+  }
+  .calendar-section .t-file{
+    max-width: 260px;
+  }
+}
+
+/* ---------- Tilapia & Plant split behavior ---------- */
+@media (max-width: 900px){
+  /* stack cards */
+  .calendar-section .tilapia-split{
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  /* reduce padding a bit ONLY inside detection cards */
+  .calendar-section .tilapia-card,
+  .calendar-section .tilapia-logs-card{
+    padding: 12px;
+    border-radius: 14px;
+  }
+
+  /* prevent tall image from pushing too much */
+  .calendar-section .tilapia-latest-img{
+    max-height: 260px;
+  }
+}
+
+@media (max-width: 520px){
+  /* even tighter spacing only in tilapia section */
+  .calendar-section .tilapia-wrap{
+    gap: 12px;
+  }
+
+  .calendar-section .tilapia-card-head,
+  .calendar-section .tilapia-logs-head{
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .calendar-section .tilapia-sub{
+    font-size: .8rem;
+  }
+
+  /* make latest image smaller on phones */
+  .calendar-section .tilapia-latest-img{
+    max-height: 220px;
+  }
+}
+
+/* ---------- Plant section (if you use similar classes) ---------- */
+/* If PlantScreen uses .plant-split/.plant-card etc, this will work.
+   If your PlantScreen uses different class names, tell me and I’ll match exactly. */
+@media (max-width: 900px){
+  .calendar-section .plant-split{
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .calendar-section .plant-card,
+  .calendar-section .plant-logs-card{
+    padding: 12px;
+    border-radius: 14px;
+  }
+
+  .calendar-section .plant-latest-img{
+    max-height: 260px;
+  }
+}
+
+@media (max-width: 520px){
+  .calendar-section .plant-wrap{
+    gap: 12px;
+  }
+
+  .calendar-section .plant-latest-img{
+    max-height: 220px;
+  }
+}
+
+/* ---------- Charts: stop overflow / make responsive ---------- */
+.calendar-section :where(canvas, svg){
+  max-width: 100% !important;
+  height: auto !important;
+}
+
+.calendar-section .recharts-wrapper,
+.calendar-section .recharts-surface{
+  max-width: 100% !important;
+}
+
+/* If your Charts component has a container, this helps prevent side scrolling */
+.calendar-section .charts,
+.calendar-section .charts-wrap,
+.calendar-section .chart-container{
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+

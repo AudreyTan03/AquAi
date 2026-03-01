@@ -335,3 +335,40 @@
 .upload-btn--ghost:hover:not(:disabled){
   background: #f8fafc !important;
 }
+
+/* =========================
+   FORCE COMPACT BUTTON (FIX BIG SQUARE)
+   ========================= */
+.t-upload-panel .upload-btn{
+  height: auto !important;
+  min-height: 44px !important;     /* good tap size */
+  max-height: 52px !important;     /* prevents tall box */
+  padding: 10px 14px !important;
+  font-size: 13px !important;
+  line-height: 1.2 !important;
+  border-radius: 12px !important;
+
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+
+  white-space: nowrap !important;
+}
+
+/* also keep the Choose Image button compact */
+.t-upload-panel .file-input-label{
+  height: auto !important;
+  min-height: 40px !important;
+  padding: 9px 12px !important;
+  font-size: 13px !important;
+  line-height: 1.2 !important;
+  border-radius: 12px !important;
+  white-space: nowrap !important;
+}
+
+/* make the whole panel spacing tighter on small screens */
+@media (max-width: 520px){
+  .t-upload-panel{ gap: 10px; }
+  .t-upload-panel .dropzone{ padding: 12px; gap: 8px; }
+  .t-upload-panel .drop-hint{ font-size: 16px; }
+}
