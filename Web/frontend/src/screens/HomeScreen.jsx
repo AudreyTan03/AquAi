@@ -294,12 +294,12 @@ const HomeScreen = () => {
                       {ammoniaStatus === "healthy" ? "Healthy" : ammoniaStatus === "high" ? "High" : "—"}
                     </div>
                     <p className={`metric-value ${statusClass(ammoniaStatus)}`}>
-                      {ammoniaVal ?? "-"} <span className="unit">ppm</span>
+                      {ammoniaVal ?? "-"} <span className="unit">RAII</span>
                     </p>
                     {predAmmoniaNum != null && (
                       <div className="prediction">
                         <span className="label">Next 1 min:</span>
-                        <strong>{predAmmoniaNum.toFixed(2)} ppm</strong>
+                        <strong>{predAmmoniaNum.toFixed(2)} RAII</strong>
                       </div>
                     )}
                   </div>

@@ -5,11 +5,27 @@
   font-family: 'Segoe UI', sans-serif;
 }
 
+/* Make sizing predictable */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* ✅ Prevent any horizontal scrolling that breaks centering */
+html,
+body {
+  width: 100%;
+  overflow-x: hidden;
+}
+
 .background-layer {
   position: absolute;
-  top: 0; left: 0;
+  top: 0;
+  left: 0;
   width: 100%;
   height: 100%;
+  object-fit: cover;
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -26,6 +42,8 @@
   padding: 2rem;
   gap: 3rem;
   color: white;
+  width: 100%;
+  overflow-x: hidden; /* ✅ important */
 }
 
 .hero-section {
@@ -55,11 +73,15 @@
   justify-content: center;
   align-items: flex-start;
   padding: 1rem;
+  width: 100%;
+  overflow-x: hidden; /* ✅ important */
 }
 
-.text-section, .image-section {
+.text-section,
+.image-section {
   flex: 1 1 350px;
   max-width: 600px;
+  min-width: 0; /* ✅ prevents flex overflow */
 }
 
 .aquaponics-title-box {
@@ -70,7 +92,7 @@
   font-weight: bold;
   text-align: center;
   box-shadow: 0 0 10px rgba(255, 255, 255, 0.2);
-  color: white; 
+  color: white;
 }
 
 .aquaponics-description-box {
@@ -86,7 +108,7 @@
 
 .glow-button {
   margin-top: 2rem;
-  border: 1px solid rgba(255,255,255,0.4);
+  border: 1px solid rgba(255, 255, 255, 0.4);
   background-color: transparent;
   padding: 0.6rem 1.5rem;
   border-radius: 999px;
@@ -111,7 +133,8 @@
 .shiny-text::before {
   content: attr(data-text);
   position: absolute;
-  top: 0; left: 0;
+  top: 0;
+  left: 0;
   color: transparent;
   background-image: linear-gradient(
     120deg,
@@ -130,14 +153,18 @@
   overflow: hidden;
   border-radius: 15px;
   height: 420px;
+  width: 100%;
+  max-width: 600px;
 }
 
 .image-track {
   display: flex;
+  width: max-content; /* ✅ prevents weird calc width pushing layout */
   animation: scroll 25s linear infinite;
 }
 
 .aquaponics-image {
+  flex: 0 0 auto; /* ✅ prevent flex squish/overflow bugs */
   width: 250px;
   height: 400px;
   object-fit: cover;
@@ -153,27 +180,51 @@
 
 /* Animations */
 @keyframes fadeInUp {
-  from { opacity: 0; transform: translateY(30px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes zoomFade {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 @keyframes scroll {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
 }
 
 @keyframes shine {
-  0% { background-position: 200% center; }
-  100% { background-position: -200% center; }
+  0% {
+    background-position: 200% center;
+  }
+  100% {
+    background-position: -200% center;
+  }
 }
 
 /* Responsive Design */
 @media (max-width: 768px) {
+  .main-layer {
+    padding: 1rem; /* ✅ mobile padding */
+  }
+
   .hero-title {
     font-size: 2.2rem;
   }
@@ -185,15 +236,28 @@
   .aquaponics-section {
     flex-direction: column;
     align-items: center;
+    padding: 0.75rem;
+  }
+
+  /* ✅ THIS IS THE ONLY CENTERING YOU WANTED */
+  .aquaponics-title-box,
+  .aquaponics-description-box {
+    width: 100%;
+    max-width: 520px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .image-section {
+    height: 320px;
+    max-width: 520px;
+    margin-left: auto;
+    margin-right: auto;
   }
 
   .aquaponics-image {
     width: 200px;
     height: 300px;
-  }
-
-  .image-track {
-    width: calc(200px * 6);
   }
 }
 
@@ -209,6 +273,15 @@
   .glow-button {
     font-size: 0.9rem;
     padding: 0.5rem 1rem;
+  }
+
+  .aquaponics-title-box,
+  .aquaponics-description-box {
+    max-width: 420px;
+  }
+
+  .image-section {
+    max-width: 420px;
   }
 }
 

@@ -7,6 +7,7 @@ import {
   FaChevronDown,
   FaChevronLeft,
   FaSignOutAlt,
+  FaComments,
 } from "react-icons/fa";
 import "../css/sidebar.css";
 
@@ -39,8 +40,7 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
       if (user) {
-        const name =
-          user.displayName || (user.email ? user.email.split("@")[0] : "User");
+        const name = user.displayName || (user.email ? user.email.split("@")[0] : "User");
         setUserName(name);
       } else {
         setUserName("");
@@ -49,9 +49,9 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
     return () => unsub();
   }, []);
 
-  // Your menu structure stays the same
-  const menuItems = useMemo(
-    () => [
+  // Menu structure (✅ add Chat only on mobile)
+  const menuItems = useMemo(() => {
+    const items = [
       {
         icon: <FaHome />,
         label: "Home",
@@ -62,9 +62,18 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
         label: "Settings",
         submenu: [{ label: "ForgotPassword", path: "/forgotpassword" }],
       },
-    ],
-    []
-  );
+    ];
+
+    if (isMobile) {
+      items.splice(1, 0, {
+        icon: <FaComments />,
+        label: "Chat",
+        path: "/chat",
+      });
+    }
+
+    return items;
+  }, [isMobile]);
 
   // Desktop: dropdown only when sidebar open
   const handleDropdown = (label) => {
@@ -79,14 +88,13 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
   const handleLogout = async () => {
     try {
       await signOut(auth);
-      console.log("Successfully signed out");
       navigate("/login");
     } catch (error) {
       console.error("Error signing out:", error);
     }
   };
 
-  // ✅ Mobile tap behavior: go directly to the first submenu item
+  // Mobile tap behavior: go directly to first submenu item (if any)
   const handleMobileDirectNav = (item) => {
     const firstPath =
       item?.submenu && item.submenu.length ? item.submenu[0].path : item.path;
@@ -113,7 +121,7 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
           <li
             key={item.label}
             className={`nav_item ${item.submenu ? "has-dropdown" : ""}`}
-            // ✅ Desktop hover only
+            // Desktop hover only
             onMouseEnter={() =>
               !isMobile && !isOpen && item.submenu && setActiveDropdown(item.label)
             }
@@ -123,12 +131,16 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
               className="nav-item-content flex flex-row items-center"
               onClick={() => {
                 if (isMobile) {
-                  // ✅ Mobile: direct navigate, no dropdown
+                  // ✅ mobile direct nav always
+                  if (item.path) {
+                    handleNavigation(item.path);
+                    return;
+                  }
                   handleMobileDirectNav(item);
                   return;
                 }
 
-                // Desktop behavior (keep)
+                // Desktop behavior
                 item.submenu ? handleDropdown(item.label) : handleNavigation(item.path);
               }}
             >
@@ -139,12 +151,9 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
               {isOpen ? (
                 <>
                   <span className="link_text">{item.label}</span>
-                  {/* Desktop only caret */}
                   {!isMobile && item.submenu && (
                     <FaChevronDown
-                      className={`dropdown_icon ${
-                        activeDropdown === item.label ? "open" : ""
-                      }`}
+                      className={`dropdown_icon ${activeDropdown === item.label ? "open" : ""}`}
                     />
                   )}
                 </>
@@ -153,7 +162,7 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
               )}
             </div>
 
-            {/* ✅ Desktop submenu only (mobile direct navigation so no submenu UI) */}
+            {/* Desktop submenu only */}
             {!isMobile && item.submenu && (
               <ul
                 className={`submenu ${
@@ -178,11 +187,7 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
         ))}
 
         {/* Logout */}
-        <li
-          className="nav_item"
-          onClick={handleLogout}
-          style={{ cursor: "pointer" }}
-        >
+        <li className="nav_item" onClick={handleLogout} style={{ cursor: "pointer" }}>
           <div className="nav-item-content flex flex-row items-center">
             <span className="my-2" style={{ fontSize: 20 }}>
               <FaSignOutAlt />

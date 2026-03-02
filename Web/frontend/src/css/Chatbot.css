@@ -1,4 +1,10 @@
-/* src/css/Chatbot.css — Responsive Figma-pro */
+/* src/css/Chatbot.css — COMPLETE + FIXED (NO BOTTOM SPACE)
+   ✅ Desktop: floating bubble chatbot
+   ✅ Mobile: bubble hidden (chat only via /chat route)
+   ✅ /chat page: true full height minus bottom nav (no extra gap)
+   ✅ Uses 100dvh to avoid mobile address-bar spacing issues
+*/
+
 @import url("https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..900&display=swap");
 
 :root{
@@ -20,7 +26,7 @@
 
   --radius: 22px;
 
-  /* ✅ responsive sizing tokens */
+  /* bubble sizing tokens */
   --fab: 56px;
   --gap: 18px;
 
@@ -29,11 +35,17 @@
 
   --w-tablet: 380px;
   --h-tablet: min(520px, 72vh);
+
+  /* ✅ bottom nav height (your sidebar.css = 72px) */
+  --mobile-bottom-nav: 72px;
 }
 
 *{ box-sizing:border-box; }
 
-/* ===== FAB ===== */
+/* =========================================================
+   1) FLOATING BUBBLE (DESKTOP)
+   ========================================================= */
+
 .chatbot-fab{
   position: fixed;
   bottom: var(--gap);
@@ -58,7 +70,6 @@
 .chatbot-fab:active{ transform: translateY(0); }
 .chatbot-fab:focus-visible{ outline: 3px solid var(--ring); outline-offset: 2px; }
 
-/* ===== Shell ===== */
 .chatbot-shell{
   position: fixed;
   inset: 0;
@@ -66,7 +77,6 @@
   pointer-events: none;
 }
 
-/* ===== Card (DESKTOP DEFAULT) ===== */
 .chatbot-card{
   pointer-events: auto;
   position: absolute;
@@ -85,9 +95,13 @@
 
   display: flex;
   flex-direction: column;
+  min-height: 0;
 }
 
-/* ===== Header ===== */
+/* =========================================================
+   2) SHARED CHAT UI
+   ========================================================= */
+
 .cb-header{
   display:flex;
   align-items:center;
@@ -97,6 +111,7 @@
   background: #fff;
   border-bottom: 1px solid var(--border-2);
 }
+
 .cb-app{ display:flex; align-items:center; gap:10px; min-width: 0; }
 .cb-avatar{
   width: 30px;
@@ -117,9 +132,10 @@
 }
 .cb-sub{ font-size: 11.5px; color: var(--muted); }
 
-.cb-close{
-  width: 32px;
-  height: 32px;
+.cb-close,
+.cb-close-mobile{
+  width: 34px;
+  height: 34px;
   border-radius: 12px;
 
   border: 1px solid rgba(15,23,42,0.08);
@@ -133,17 +149,20 @@
   transition: background .15s ease, transform .12s ease;
   flex-shrink: 0;
 }
-.cb-close:hover{ background: rgba(2,8,23,0.07); transform: translateY(-1px); }
-.cb-close:active{ transform: translateY(0); }
-.cb-close:focus-visible{ outline: 3px solid var(--ring); outline-offset: 2px; }
+.cb-close:hover,
+.cb-close-mobile:hover{ background: rgba(2,8,23,0.07); transform: translateY(-1px); }
+.cb-close:active,
+.cb-close-mobile:active{ transform: translateY(0); }
+.cb-close:focus-visible,
+.cb-close-mobile:focus-visible{ outline: 3px solid var(--ring); outline-offset: 2px; }
 
-/* ===== Hero (compact + sticky) ===== */
+/* sticky hero */
 .cb-hero{
   position: sticky;
   top: 0;
   z-index: 3;
 
-  padding: 8px 12px 8px;
+  padding: 8px 12px 10px;
   background: linear-gradient(180deg, rgba(22,163,74,0.10), rgba(22,163,74,0.02));
   border-bottom: 1px solid rgba(15,23,42,0.06);
 }
@@ -159,7 +178,6 @@
   color: var(--muted);
 }
 
-/* chips smaller + responsive wrapping */
 .cb-chips{
   display:flex;
   flex-wrap: wrap;
@@ -168,7 +186,7 @@
   max-width: 100%;
 }
 .cb-chip{
-  max-width: 240px;
+  max-width: 260px;
   width: fit-content;
   padding: 6px 10px;
   font-size: 11.5px;
@@ -181,7 +199,6 @@
   box-shadow: 0 10px 18px rgba(2,8,23,0.06);
 
   cursor:pointer;
-
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -195,28 +212,34 @@
 }
 .cb-chip:active{ transform: translateY(0); }
 
-/* ===== Messages ===== */
+/* typing */
+.typing{ display:inline-flex; gap:4px; align-items:center; height:14px; }
+.typing span{
+  width:6px; height:6px; border-radius:50%;
+  background:#9ca3af; opacity:0.6; animation: bounce 1s infinite ease-in-out;
+}
+.typing span:nth-child(2){ animation-delay:.15s; }
+.typing span:nth-child(3){ animation-delay:.3s; }
+@keyframes bounce{
+  0%,80%,100%{ transform: translateY(0); opacity:.45; }
+  40%{ transform: translateY(-3px); opacity:.95; }
+}
+
+/* ✅ messages MUST fill the remaining space */
 .cb-messages{
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;               /* 🔥 critical so scroll works & fills space */
   overflow-y: auto;
   overscroll-behavior: contain;
 
-  padding: 10px 10px 8px;
+  padding: 14px 14px 10px;
   background:
-    radial-gradient(700px 320px at 20% 0%, rgba(22,163,74,0.08), transparent 55%),
+    radial-gradient(900px 360px at 35% 0%, rgba(22,163,74,0.10), transparent 60%),
     #f8fafc;
 
   scrollbar-gutter: stable both-edges;
 }
-.cb-messages::-webkit-scrollbar{ width: 10px; }
-.cb-messages::-webkit-scrollbar-thumb{
-  background: rgba(100,116,139,0.28);
-  border-radius: 999px;
-  border: 2px solid rgba(0,0,0,0);
-  background-clip: padding-box;
-}
 
-/* rows tighter */
 .cb-row{
   display:flex;
   gap: 8px;
@@ -236,7 +259,6 @@
   flex-shrink: 0;
 }
 
-/* bubbles */
 .cb-bubble{
   padding: 9px 10px;
   font-size: 12.8px;
@@ -261,22 +283,10 @@
   border-top-right-radius: 12px;
 }
 
-/* typing */
-.typing{ display:inline-flex; gap:4px; align-items:center; height:14px; }
-.typing span{
-  width:6px; height:6px; border-radius:50%;
-  background:#9ca3af; opacity:0.6; animation: bounce 1s infinite ease-in-out;
-}
-.typing span:nth-child(2){ animation-delay:.15s; }
-.typing span:nth-child(3){ animation-delay:.3s; }
-@keyframes bounce{
-  0%,80%,100%{ transform: translateY(0); opacity:.45; }
-  40%{ transform: translateY(-3px); opacity:.95; }
-}
-
-/* ===== Input ===== */
+/* input pinned */
 .cb-inputbar{
-  padding: 10px 10px;
+  flex: 0 0 auto;
+  padding: 10px 12px;
   border-top: 1px solid rgba(15,23,42,0.08);
   background: #fff;
 }
@@ -312,17 +322,13 @@
 .send-btn{
   border:none;
   cursor:pointer;
-
   font-size: 12px;
   font-weight: 900;
-
   background: linear-gradient(135deg,#3ddc84 0%,#22c55e 50%,#16a34a 100%);
   color:#0b1720;
-
   padding: 9px 12px;
   border-radius: 999px;
   box-shadow: 0 10px 18px rgba(22,163,74,0.22);
-
   transition: transform .12s ease, box-shadow .2s ease;
   flex-shrink: 0;
 }
@@ -330,76 +336,104 @@
 .send-btn:active{ transform: translateY(0); }
 .send-btn:disabled{ opacity:.65; cursor:not-allowed; box-shadow:none; }
 
-/* ✅ BIG FIX: remove big spaces from Gemini HTML output */
-.cb-html-content{
-  font-size: 12.8px;
-  line-height: 1.45;
-  max-width: 100%;
-}
+/* Gemini HTML cleanup */
+.cb-html-content{ font-size: 12.8px; line-height: 1.45; max-width: 100%; }
 .cb-html-content *{ margin: 0; padding: 0; }
 .cb-html-content p{ margin: 6px 0; }
 .cb-html-content br{ display: none; }
 .cb-html-content b,
 .cb-html-content strong{ font-weight: 900; color: var(--text); }
-.cb-html-content a{
-  color: #0f766e;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
+.cb-html-content a{ color: #0f766e; text-decoration: underline; text-underline-offset: 2px; }
 .cb-html-content ul,
-.cb-html-content ol{
-  padding-left: 16px;
-  margin: 8px 0;
-  display: grid;
-  gap: 4px;
-}
+.cb-html-content ol{ padding-left: 16px; margin: 8px 0; display: grid; gap: 4px; }
 .cb-html-content li{ margin: 0; }
 
-/* =========================================
-   ✅ RESPONSIVE BREAKPOINTS
-   ========================================= */
+/* =========================================================
+   3) /chat FULL PAGE MODE — NO BOTTOM SPACE
+   ========================================================= */
 
-/* Tablet (<= 900px) — slightly bigger card, still floating */
-@media (max-width: 900px){
-  :root{
-    --gap: 14px;
+.chat-page{
+  height: 100dvh;
+  min-height: 100dvh;
+  display:flex;
+  justify-content:center;
+  align-items: stretch;
+  padding: 0;
+  margin: 0;
+
+  background:
+    radial-gradient(1200px 520px at 20% 0%, rgba(22,163,74,0.10), transparent 60%),
+    #f4f6f9;
+}
+
+.chat-page-card{
+  width: min(1100px, 100%);
+  height: 100dvh;
+  max-height: 100dvh;
+
+  border-radius: 0;
+  overflow: hidden;
+  background: #fff;
+
+  border: none;
+  box-shadow: none;
+
+  display:flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Rounded only on large screens */
+@media (min-width: 1024px){
+  .chat-page{ padding: 20px; }
+  .chat-page-card{
+    height: calc(100dvh - 40px);
+    max-height: calc(100dvh - 40px);
+    border-radius: 22px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 24px 90px rgba(2, 8, 23, 0.14);
   }
+}
+
+/* =========================================================
+   4) TABLET (Bubble)
+   ========================================================= */
+@media (max-width: 900px){
+  :root{ --gap: 14px; }
+
   .chatbot-card{
     width: var(--w-tablet);
     height: var(--h-tablet);
     right: var(--gap);
     bottom: var(--gap);
   }
-  .cb-chip{ max-width: 220px; }
 }
 
-/* Mobile (<= 520px) — bottom sheet style */
-@media (max-width: 520px){
-  :root{
-    --gap: 10px;
-    --fab: 52px;
+/* =========================================================
+   5) MOBILE
+   ✅ bubble hidden
+   ✅ /chat uses full height minus bottom nav (72px)
+   ========================================================= */
+@media (max-width: 768px){
+  /* HARD KILL bubble on mobile */
+  .chatbot-fab{ display: none !important; }
+  .chatbot-shell{ display: none !important; }
+
+  /* keep page truly flush */
+  .chat-page{
+    padding: 0 !important;
+    height: 100dvh;
+    min-height: 100dvh;
   }
 
-  .chatbot-fab{
-    bottom: var(--gap);
-    right: var(--gap);
-    height: var(--fab);
-    width: var(--fab);
-    border-radius: 18px;
+  /* ✅ subtract your bottom navbar height (72px) */
+  .chat-page-card{
+    height: calc(100dvh - var(--mobile-bottom-nav));
+    max-height: calc(100dvh - var(--mobile-bottom-nav));
+    border-radius: 0;
   }
 
-  .chatbot-card{
-    left: 10px;
-    right: 10px;
-    bottom: 10px;
-
-    width: auto;                 /* full width */
-    height: min(78vh, 560px);    /* tall but not full screen */
-
-    border-radius: 18px;
-  }
-
-  /* chips become horizontal scroll (pro mobile pattern) */
+  /* chips horizontal scroll */
   .cb-chips{
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -408,24 +442,19 @@
     scrollbar-width: none;
   }
   .cb-chips::-webkit-scrollbar{ display:none; }
-  .cb-chip{
-    flex: 0 0 auto;
-    max-width: 260px;
-  }
+  .cb-chip{ flex: 0 0 auto; max-width: 260px; }
 
-  /* slightly smaller paddings */
-  .cb-messages{ padding: 10px 10px 8px; }
-  .cb-inputbar{ padding: 10px; }
+  .cb-messages{ padding: 12px 12px 10px; }
+  .cb-inputbar{ padding: 10px 12px; }
 }
 
-/* Very small phones (<= 360px) */
 @media (max-width: 360px){
   .cb-greet-title{ font-size: 13.5px; }
   .cb-chip{ max-width: 220px; font-size: 11px; }
   .send-btn{ padding: 9px 10px; }
 }
 
-/* Motion preferences */
+/* Reduced motion */
 @media (prefers-reduced-motion: reduce){
   *{
     animation-duration: .001ms !important;
@@ -435,3 +464,81 @@
   }
 }
 
+/* =========================================================
+   ✅ CHAT PAGE (FULL SCREEN) + NO EXTRA SPACE BELOW
+   Works with: .chat-page.chat-page-anim + .chat-page-card
+   ========================================================= */
+
+html, body, #root{
+  height: 100% !important;
+  min-height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.chat-page,
+.chat-page.chat-page-anim{
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+  margin: 0 !important;
+  padding: 0 !important;          /* ✅ kills padding-bottom */
+  display: flex !important;
+  justify-content: center !important;
+  align-items: stretch !important;
+}
+
+/* your chat page wrapper card */
+.chat-page-card,
+.chat-page-card.chat-page-card-anim{
+  width: min(980px, 100%) !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  min-height: 0 !important;
+
+  display: flex !important;
+  flex-direction: column !important;
+
+  border-radius: 0 !important;     /* full page feel */
+}
+
+/* ensure messages expands and scrolls */
+.chat-page-card .cb-messages{
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+}
+
+/* header X button style */
+.cb-close-mobile{
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  border: 1px solid rgba(15,23,42,0.08);
+  background: rgba(2,8,23,0.04);
+  color: rgba(15,23,42,0.72);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform .12s ease, background .15s ease;
+}
+.cb-close-mobile:hover{ transform: translateY(-1px); background: rgba(2,8,23,0.07); }
+.cb-close-mobile:active{ transform: translateY(0); }
+.cb-close-mobile:focus-visible{ outline: 3px solid rgba(22,163,74,0.28); outline-offset: 2px; }
+
+/* ✅ IMPORTANT:
+   on mobile your sidebar is a bottom nav (height: 72px)
+   so chat page should NOT go under it.
+*/
+@media (max-width: 768px){
+  .chat-page,
+  .chat-page.chat-page-anim{
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+  }
+
+  .chat-page-card,
+  .chat-page-card.chat-page-card-anim{
+    height: calc(100dvh - 72px) !important;
+    max-height: calc(100dvh - 72px) !important;
+  }
+}

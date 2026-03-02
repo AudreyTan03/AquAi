@@ -1,34 +1,51 @@
-// App.jsx
-import React, { useState, useEffect } from "react";
-import { Routes, Route, Navigate, Link, useLocation } from "react-router";
+// src/App.jsx
+import React, { useState, useEffect, useMemo } from "react";
+import { Routes, Route, Navigate, Link, useLocation } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "./config/firebase";
 
 import RegisterScreen from "./screens/RegisterScreen";
 import LoginScreen from "./screens/LoginScreen";
 import HomeScreen from "./screens/HomeScreen";
-import ChatbotModal from "./components/Chatbot";
 import LandingPage from "./screens/LandingpageScreen";
 import ForgotPasswordScreen from "./screens/ForgotPasswordScreen";
 import HarvestScreen from "./screens/HarvestScreen";
 import TilapiaScreen from "./screens/TilapiaScreen";
 import PlantScreen from "./screens/PlantScreen";
 import CalendarView from "./screens/CalendarView";
+import ChatScreen from "./screens/ChatScreen";
+
+import ChatbotModal from "./components/Chatbot";
 import InitPushNotifications from "./components/notificationSystem";
 
 import "./App.css";
+
+/** ✅ tiny hook: detect mobile by width (matches your sidebar breakpoint) */
+function useIsMobile(breakpoint = 768) {
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth <= breakpoint);
+
+  useEffect(() => {
+    const mq = window.matchMedia(`(max-width: ${breakpoint}px)`);
+    const apply = () => setIsMobile(!!mq.matches);
+    apply();
+
+    if (mq.addEventListener) mq.addEventListener("change", apply);
+    else mq.addListener(apply);
+
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener("change", apply);
+      else mq.removeListener(apply);
+    };
+  }, [breakpoint]);
+
+  return isMobile;
+}
 
 function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const location = useLocation();
-
-  const hideNavPaths = ["/", "/login", "/forgotpassword", "/register", "/tilapia", "/harvest"];
-
-  // ✅ Add this
-  const hideChatbotPaths = ["/", "/login", "/register", "/forgotpassword"];
-  const showChatbot =
-    user && user.emailVerified && !hideChatbotPaths.includes(location.pathname);
+  const isMobile = useIsMobile(768);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -41,6 +58,31 @@ function App() {
     });
     return () => unsubscribe();
   }, []);
+
+  const hideNavPaths = useMemo(
+    () => ["/", "/login", "/forgotpassword", "/register"],
+    []
+  );
+
+  const isAuthed = !!user && !!user.emailVerified;
+
+  /** ✅ routes that are "dashboard area" */
+  const dashboardPaths = useMemo(
+    () => ["/home", "/tilapia", "/plant", "/harvest", "/calendar"],
+    []
+  );
+
+  const isDashboardRoute = dashboardPaths.some((p) =>
+    location.pathname.startsWith(p)
+  );
+
+  /**
+   * ✅ DESKTOP bubble chatbot rule:
+   * - must be authed
+   * - must be on dashboard route
+   * - must NOT be mobile
+   */
+  const showDesktopBubbleChat = isAuthed && isDashboardRoute && !isMobile;
 
   if (loading) return <div>Loading...</div>;
 
@@ -58,16 +100,12 @@ function App() {
 
         <Routes>
           <Route path="/" element={<LandingPage />} />
+
           <Route
             path="/home"
-            element={
-              user
-                ? user.emailVerified
-                  ? <HomeScreen />
-                  : <Navigate to="/login" />
-                : <Navigate to="/login" />
-            }
+            element={isAuthed ? <HomeScreen /> : <Navigate to="/login" />}
           />
+
           <Route
             path="/login"
             element={
@@ -78,26 +116,40 @@ function App() {
               )
             }
           />
-          <Route path="/register" element={!user ? <RegisterScreen /> : <Navigate to="/home" />} />
+
+          <Route
+            path="/register"
+            element={!user ? <RegisterScreen /> : <Navigate to="/home" />}
+          />
+
           <Route
             path="/tilapia"
-            element={user ? (user.emailVerified ? <TilapiaScreen /> : <Navigate to="/login" />) : <Navigate to="/login" />}
+            element={isAuthed ? <TilapiaScreen /> : <Navigate to="/login" />}
           />
+
           <Route
             path="/plant"
-            element={user ? (user.emailVerified ? <PlantScreen /> : <Navigate to="/login" />) : <Navigate to="/login" />}
+            element={isAuthed ? <PlantScreen /> : <Navigate to="/login" />}
           />
+
           <Route
             path="/calendar"
-            element={user ? (user.emailVerified ? <CalendarView /> : <Navigate to="/login" />) : <Navigate to="/login" />}
+            element={isAuthed ? <CalendarView /> : <Navigate to="/login" />}
           />
+
           <Route path="/forgotpassword" element={<ForgotPasswordScreen />} />
           <Route path="/harvest" element={<HarvestScreen />} />
+
+          {/* ✅ MOBILE CHAT PAGE ROUTE (also works on desktop if you visit /chat) */}
+          <Route
+            path="/chat"
+            element={isAuthed ? <ChatScreen /> : <Navigate to="/login" />}
+          />
         </Routes>
       </div>
 
-      {/* ✅ Only show chatbot when allowed */}
-      {showChatbot && <ChatbotModal />}
+      {/* ✅ bubble only on desktop dashboard */}
+      {showDesktopBubbleChat && <ChatbotModal />}
     </>
   );
 }
