@@ -1,3 +1,4 @@
+// App.jsx
 import React, { useState, useEffect } from "react";
 import { Routes, Route, Navigate, Link, useLocation } from "react-router";
 import { onAuthStateChanged } from "firebase/auth";
@@ -12,7 +13,7 @@ import ForgotPasswordScreen from "./screens/ForgotPasswordScreen";
 import HarvestScreen from "./screens/HarvestScreen";
 import TilapiaScreen from "./screens/TilapiaScreen";
 import PlantScreen from "./screens/PlantScreen";
-import CalendarView from "./screens/CalendarView"; // 🔹 Added
+import CalendarView from "./screens/CalendarView";
 import InitPushNotifications from "./components/notificationSystem";
 
 import "./App.css";
@@ -22,14 +23,12 @@ function App() {
   const [loading, setLoading] = useState(true);
   const location = useLocation();
 
-  const hideNavPaths = [
-    "/",
-    "/login",
-    "/forgotpassword",
-    "/register",
-    "/tilapia",
-    "/harvest",
-  ];
+  const hideNavPaths = ["/", "/login", "/forgotpassword", "/register", "/tilapia", "/harvest"];
+
+  // ✅ Add this
+  const hideChatbotPaths = ["/", "/login", "/register", "/forgotpassword"];
+  const showChatbot =
+    user && user.emailVerified && !hideChatbotPaths.includes(location.pathname);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -43,9 +42,7 @@ function App() {
     return () => unsubscribe();
   }, []);
 
-  if (loading) {
-    return <div>Loading...</div>;
-  }
+  if (loading) return <div>Loading...</div>;
 
   return (
     <>
@@ -81,45 +78,26 @@ function App() {
               )
             }
           />
-          <Route
-            path="/register"
-            element={!user ? <RegisterScreen /> : <Navigate to="/home" />}
-          />
+          <Route path="/register" element={!user ? <RegisterScreen /> : <Navigate to="/home" />} />
           <Route
             path="/tilapia"
-            element={
-              user
-                ? user.emailVerified
-                  ? <TilapiaScreen />
-                  : <Navigate to="/login" />
-                : <Navigate to="/login" />
-            }
+            element={user ? (user.emailVerified ? <TilapiaScreen /> : <Navigate to="/login" />) : <Navigate to="/login" />}
           />
           <Route
             path="/plant"
-            element={
-              user
-                ? user.emailVerified
-                  ? <PlantScreen />
-                  : <Navigate to="/login" />
-                : <Navigate to="/login" />
-            }
+            element={user ? (user.emailVerified ? <PlantScreen /> : <Navigate to="/login" />) : <Navigate to="/login" />}
           />
           <Route
             path="/calendar"
-            element={
-              user
-                ? user.emailVerified
-                  ? <CalendarView />
-                  : <Navigate to="/login" />
-                : <Navigate to="/login" />
-            }
+            element={user ? (user.emailVerified ? <CalendarView /> : <Navigate to="/login" />) : <Navigate to="/login" />}
           />
           <Route path="/forgotpassword" element={<ForgotPasswordScreen />} />
           <Route path="/harvest" element={<HarvestScreen />} />
         </Routes>
       </div>
-      <ChatbotModal />
+
+      {/* ✅ Only show chatbot when allowed */}
+      {showChatbot && <ChatbotModal />}
     </>
   );
 }
