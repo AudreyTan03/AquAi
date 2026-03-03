@@ -17,6 +17,10 @@ import AquariumHealth from "../components/AquariumHealth";
 
 const TANK_DEPTH_CM = 40;
 
+// ✅ Water level baseline rule
+const WATER_LEVEL_BASELINE = 20; // baseline (target)
+const WATER_LEVEL_TOL = 1; // within ±1 is "Healthy"; outside is "Bad"
+
 const HomeScreen = () => {
   const [data, setData] = useState(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -36,7 +40,6 @@ const HomeScreen = () => {
 
   // ✅ LISTEN TO REAL RTDB NODE FROM YOUR SCREENSHOT
   const { uiNotifs } = useRealtimeAquaponics("sensors");
-  
 
   // --- helper
   const num = (v) => {
@@ -56,21 +59,29 @@ const HomeScreen = () => {
     return "healthy";
   };
 
+  // ✅ baseline status (single target => Healthy only near baseline, otherwise Bad)
+  const statusOfBaseline = (value, baseline, tol = 0) => {
+    if (value == null) return "na";
+    return Math.abs(value - baseline) <= tol ? "healthy" : "bad";
+  };
+
   const statusColor = (s) =>
     s === "low" ? "#ef4444" :
     s === "high" ? "#f59e0b" :
+    s === "bad" ? "#ef4444" :
     s === "healthy" ? "#16a34a" : "#d1d5db";
 
   const statusClass = (s) => {
     if (s === "healthy") return "ok";
     if (s === "high") return "warn";
     if (s === "low") return "danger";
+    if (s === "bad") return "danger";
     return "muted";
   };
 
   const readWaterLevel = (entry) => {
     const percent = num(entry?.water_level_percent ?? entry?.level_percent ?? entry?.waterLevelPercent);
-    if (percent != null) return { value: percent, unit: "%", pct: percent };
+    if (percent != null) return { value: percent, unit: "cm", pct: percent };
 
     const cm =
       num(entry?.water_level_cm ?? entry?.level_cm ?? entry?.water_height_cm ?? entry?.height_cm)
@@ -91,7 +102,7 @@ const HomeScreen = () => {
       return { value: any, unit: "cm", pct };
     }
 
-    return { value: null, unit: "%", pct: null };
+    return { value: null, unit: "cm", pct: null };
   };
 
   // ✅ Supabase polling (unchanged)
@@ -155,7 +166,7 @@ const HomeScreen = () => {
   const tempVal = num(data?.water_temp ?? data?.tempC ?? data?.temperature ?? data?.temperatureC);
   const ammoniaVal = num(data?.ammonia ?? data?.ammoniaPPM ?? data?.NH3 ?? data?.TAN ?? data?.ammonia_tan);
 
-  const { value: waterLevelVal, unit: waterLevelUnit, pct: waterLevelPct } = readWaterLevel(data ?? {});
+  const { value: waterLevelVal, unit: waterLevelUnit } = readWaterLevel(data ?? {});
   const tilapia_realtime = data?.tilapia_size;
 
   const predPhNum = num(pred.ph);
@@ -167,14 +178,9 @@ const HomeScreen = () => {
   const tempStatus = statusOf(tempVal, 24, 30);
   const ammoniaStatus = ammoniaVal == null ? "na" : ammoniaVal <= 0.5 ? "healthy" : "high";
 
-  const levelPctForStatus =
-    waterLevelPct != null
-      ? waterLevelPct
-      : (TANK_DEPTH_CM && waterLevelVal != null && waterLevelUnit === "cm"
-        ? (waterLevelVal / TANK_DEPTH_CM) * 100
-        : null);
-
-  const waterLevelStatus = levelPctForStatus == null ? "na" : statusOf(levelPctForStatus, 60, 95);
+  // ✅ Water level status based on BASELINE=20 (Healthy only near 20, otherwise Bad)
+  const waterLevelBaseline = WATER_LEVEL_BASELINE; // applies to current unit ("cm" or "%")
+  const waterLevelStatus = statusOfBaseline(waterLevelVal, waterLevelBaseline, WATER_LEVEL_TOL);
 
   useEffect(() => {
     if (tilapiaDetectionSummary) localStorage.setItem("tilapiaDetectionSummary", JSON.stringify(tilapiaDetectionSummary));
@@ -184,10 +190,25 @@ const HomeScreen = () => {
     if (plantDetectionSummary) localStorage.setItem("plantDetectionSummary", JSON.stringify(plantDetectionSummary));
   }, [plantDetectionSummary]);
 
+  // ✅ Range config for HealthRangeBar
+  // - If your water level is %, keep 0..100
+  // - If cm, keep 0..TANK_DEPTH_CM
   const waterLevelRange =
     waterLevelUnit === "cm"
-      ? { min: 0, max: 100, healthyMin: 60, healthyMax: 95, unit: " cm" }
-      : { min: 0, max: TANK_DEPTH_CM || 50, healthyMin: (TANK_DEPTH_CM || 50) * 0.6, healthyMax: (TANK_DEPTH_CM || 50) * 0.95, unit: " cm" };
+      ? {
+          min: 0,
+          max: 100,
+          healthyMin: waterLevelBaseline - WATER_LEVEL_TOL,
+          healthyMax: waterLevelBaseline + WATER_LEVEL_TOL,
+          unit: " cm",
+        }
+      : {
+          min: 0,
+          max: TANK_DEPTH_CM || 40,
+          healthyMin: waterLevelBaseline - WATER_LEVEL_TOL,
+          healthyMax: waterLevelBaseline + WATER_LEVEL_TOL,
+          unit: " cm",
+        };
 
   return (
     <>
@@ -200,10 +221,6 @@ const HomeScreen = () => {
 
           <div className={`main-content ${isSidebarOpen ? "" : "compact"}`}>
             <h2 className="dashboard-title">User Dashboard</h2>
-
-
-
-
 
             <section className="dashboard-section">
               <div className="cards-grid">
@@ -228,12 +245,18 @@ const HomeScreen = () => {
                 </div>
 
                 {/* Water Level */}
-                <div className={`card metric-card card--light status-${statusClass(waterLevelStatus)}`} style={{ borderLeft: `6px solid ${statusColor(waterLevelStatus)}` }}>
+                <div
+                  className={`card metric-card card--light status-${statusClass(waterLevelStatus)}`}
+                  style={{ borderLeft: `6px solid ${statusColor(waterLevelStatus)}` }}
+                >
                   <div className="metric-left">
                     <div className="metric-head"><h4>Water Level</h4></div>
+
+                    {/* ✅ Instead of High/Low => Bad if above OR below 20 (baseline) */}
                     <div className={`status-text ${statusClass(waterLevelStatus)}`}>
-                      {waterLevelStatus === "healthy" ? "Healthy" : waterLevelStatus === "high" ? "High" : waterLevelStatus === "low" ? "Low" : "—"}
+                      {waterLevelStatus === "healthy" ? "Healthy" : waterLevelStatus === "bad" ? "Bad" : "—"}
                     </div>
+
                     <p className={`metric-value ${statusClass(waterLevelStatus)}`}>
                       {waterLevelVal != null ? (
                         <>
@@ -241,6 +264,7 @@ const HomeScreen = () => {
                         </>
                       ) : "-"}
                     </p>
+
                     {predLevelNum != null && (
                       <div className="prediction">
                         <span className="label">Next 1 min:</span>
@@ -251,6 +275,7 @@ const HomeScreen = () => {
                       </div>
                     )}
                   </div>
+
                   <div className="range-right">
                     <HealthRangeBar
                       value={waterLevelVal}
@@ -310,7 +335,6 @@ const HomeScreen = () => {
               </div>
             </section>
 
-
             <section className="calendar-section tilapia-gap">
               <h3 className="text-black">Tilapia Detection</h3>
               <TilapiaScreen onResult={setTilapiaDetectionSummary} />
@@ -320,7 +344,6 @@ const HomeScreen = () => {
               <h3 className="text-black">Plant Health Detection</h3>
               <PlantScreen onResult={setPlantDetectionSummary} />
             </section>
-            
 
             <Charts />
           </div>
