@@ -20,16 +20,6 @@ const normalizeClass = (cls) =>
     .replace(/[_-]+/g, " ")
     .trim();
 
-const chooseDisease = ({ bacterialAeromonas, streptococcus, tilv }) => {
-  const entries = [
-    { key: "TiLV", val: tilv },
-    { key: "Streptococcus", val: streptococcus },
-    { key: "Bacterial Aeromonas", val: bacterialAeromonas },
-  ].sort((a, b) => b.val - a.val);
-
-  return entries[0].val > 0 ? entries[0].key : null;
-};
-
 /**
  * Manual upload pipeline:
  * Roboflow -> Firebase (tilapia_manual/) -> Supabase
@@ -39,15 +29,15 @@ export const processTilapiaManualImage = async (file) => {
   try {
     if (!file) throw new Error("No file selected");
 
-    // 1) Convert file to base64
+    // Convert file to base64
     const base64 = await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.readAsDataURL(file);
-      reader.onload = () => resolve(reader.result.split(",")[1]); // base64 only
+      reader.onload = () => resolve(reader.result.split(",")[1]);
       reader.onerror = reject;
     });
 
-    // 2) Send to Roboflow
+    // Send to Roboflow
     const rfRes = await fetch(
       "https://serverless.roboflow.com/aquaponics-esbi4/workflows/tilapia-skin-defect-detection",
       {
@@ -57,87 +47,76 @@ export const processTilapiaManualImage = async (file) => {
           api_key: "ev6ADBU7kj3gMX5mdznG",
           inputs: { image: { type: "base64", value: base64 } },
         }),
-      }
+      },
     );
 
     const rfJson = await rfRes.json();
-    console.log("Roboflow tilapia MANUAL response:", rfJson);
-
     const outputs = Array.isArray(rfJson.outputs) ? rfJson.outputs : [];
     const firstOutput = outputs[0] || {};
-
-    // Predictions
     const predictions = firstOutput.prediction?.predictions ?? [];
-
-    // Annotated image base64 (optional)
     const annotatedB64 = firstOutput.bounding_box_visualization?.value ?? null;
 
-    // 3) Count fish health/disease (more robust class matching)
-    let healthy = 0;
-    let bacterialAeromonas = 0;
-    let streptococcus = 0;
-    let tilv = 0;
+    // ✅ NEW CLASS COUNTERS
+    let healthy_fish = 0;
+    let unhealthy_bloated = 0;
+    let unhealthy_eye_bulging = 0;
+    let unhealthy_fin_damage = 0;
+    let unhealthy_possibly_deceased = 0;
+    let unhealthy_redness = 0;
+    let unhealthy_scale_damage = 0;
 
     predictions.forEach((p) => {
       const cls = normalizeClass(p.class);
 
-      // ✅ adjust keywords to be resilient
-      if (cls.includes("healthy")) healthy++;
-      else if (cls.includes("aeromonas")) bacterialAeromonas++;
-      else if (cls.includes("streptococcus") || cls.includes("strep")) streptococcus++;
-      else if (cls.includes("tilv") || cls.includes("tilapia lake virus")) tilv++;
+      if (cls.includes("bloated")) unhealthy_bloated++;
+      else if (cls.includes("eye bulging")) unhealthy_eye_bulging++;
+      else if (cls.includes("fin damage")) unhealthy_fin_damage++;
+      else if (cls.includes("possibly deceased")) unhealthy_possibly_deceased++;
+      else if (cls.includes("redness")) unhealthy_redness++;
+      else if (cls.includes("scale damage")) unhealthy_scale_damage++;
+      else if (cls === "healthy fish") healthy_fish++;
     });
 
-    const counts = { healthy, bacterialAeromonas, streptococcus, tilv };
-
-    // ✅ HEALTH + DISEASE RULES (IMPORTANT)
-    const disease = chooseDisease(counts);
+    // Determine overall health
+    const totalUnhealthy =
+      unhealthy_bloated +
+      unhealthy_eye_bulging +
+      unhealthy_fin_damage +
+      unhealthy_possibly_deceased +
+      unhealthy_redness +
+      unhealthy_scale_damage;
 
     let health = "Unknown";
-    let diagnosis = "No detection";
 
-    const totalDetections = healthy + bacterialAeromonas + streptococcus + tilv;
-
-    if (totalDetections === 0) {
-      // Roboflow returned no usable detections (or class mismatch)
-      health = "Unknown";
-      diagnosis = "No detection";
-    } else if (disease) {
-      health = "Unhealthy";
-      diagnosis = disease;
-    } else if (healthy > 0) {
+    if (healthy_fish > 0 && totalUnhealthy === 0) {
       health = "Healthy";
-      diagnosis = "Healthy";
-    } else {
-      // detections exist but none matched your known labels
-      health = "Unknown";
-      diagnosis = "Unknown";
+    } else if (totalUnhealthy > 0) {
+      health = "Unhealthy";
     }
 
-    // 4) Upload annotated image to Firebase (DIFFERENT FOLDER)
+    // Upload image to Firebase
     const filename = `manual_tilapia_${formatFilenameTimestamp()}.jpg`;
     const storageRef = ref(storage, `tilapia_manual/${filename}`);
 
     const bytes = Uint8Array.from(atob(annotatedB64 || base64), (c) =>
-      c.charCodeAt(0)
+      c.charCodeAt(0),
     );
 
     await uploadBytes(storageRef, bytes, { contentType: "image/jpeg" });
     const imageUrl = await getDownloadURL(storageRef);
 
-    // 5) Insert into Supabase
-    // (still same table, but flagged manual)
+    // Insert into Supabase (UPDATED COLUMNS)
     await supabase.from("tilapia_detections").insert({
-      healthy_fish: healthy,
-      bacterial_aeromonas_disease: bacterialAeromonas,
-      streptococcus: streptococcus,
-      tilv: tilv,
+      healthy_fish,
+      unhealthy_bloated,
+      unhealthy_eye_bulging,
+      unhealthy_fin_damage,
+      unhealthy_possibly_deceased,
+      unhealthy_redness,
+      unhealthy_scale_damage,
       status: "manual",
       image_url: imageUrl,
       raw_json: predictions,
-      // optional if your table has these columns; if not, remove them:
-      // health,
-      // diagnosis,
     });
 
     const annotatedImageDataUrl = annotatedB64
@@ -147,11 +126,8 @@ export const processTilapiaManualImage = async (file) => {
     return {
       filename,
       imageUrl,
-      counts,
       predictions,
-      health,      // "Healthy" | "Unhealthy" | "Unknown"
-      disease,     // "TiLV" | "Streptococcus" | "Bacterial Aeromonas" | null
-      diagnosis,   // for display
+      health,
       annotatedImage: annotatedImageDataUrl,
     };
   } catch (err) {
