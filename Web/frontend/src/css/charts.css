@@ -1,27 +1,97 @@
-/* Container wrappers */
+/* ============================================================
+   charts.css — Airy Layered Area Chart  •  teal/green vibe
+   Smooth curves · layered fills · dashed reference lines
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+/* ── Tokens ─────────────────────────────────────────────────── */
+:root {
+  /* Page */
+  --bg-page:          #f5f7f6;
+  --bg-card:          #ffffff;
+  --bg-pill:          #f0f2f1;
+  --bg-pill-hover:    #e8ecea;
+
+  /* Borders */
+  --border-card:      #e4e9e6;
+  --border-subtle:    #eef1ef;
+
+  /* Text */
+  --text-primary:     #0f1f18;
+  --text-secondary:   #4b6358;
+  --text-muted:       #92a89e;
+
+  /* Brand */
+  --green-dark:       #1a5c2a;
+  --green-mid:        #228b3b;
+  --green-light:      #d1fae5;
+  --purple:           #7c3aed;
+
+  /* ── Series palette (from reference image) ── */
+  /* Water level — blue area */
+  --color-level:      #3b82f6;
+  --fill-level-top:   rgba(59,130,246, 0.28);
+  --fill-level-bot:   rgba(59,130,246, 0.03);
+
+  /* pH — teal/green area */
+  --color-ph:         #0ea5a0;
+  --fill-ph-top:      rgba(14,165,160, 0.32);
+  --fill-ph-bot:      rgba(14,165,160, 0.05);
+
+  /* Temperature — amber line (stays flat/thin) */
+  --color-temp:       #f59e0b;
+
+  /* Ammonia — coral line */
+  --color-ammonia:    #ef4444;
+
+  /* Reference dashes */
+  --dash-blue:        rgba(59,130,246, 0.50);
+  --dash-teal:        rgba(14,165,160, 0.50);
+
+  /* Shape */
+  --radius-card:      16px;
+  --radius-pill:      8px;
+  --radius-badge:     999px;
+
+  /* Fonts */
+  --font-body:        'Plus Jakarta Sans', sans-serif;
+  --font-mono:        'DM Mono', monospace;
+
+  /* Shadows */
+  --shadow-card:
+    0 1px 2px rgba(15,31,24,.04),
+    0 4px 16px rgba(15,31,24,.06),
+    0 0 0 1px var(--border-card);
+  --shadow-btn:
+    0 1px 3px rgba(124,58,237,.28),
+    0 4px 10px rgba(124,58,237,.16);
+
+  --t: 180ms cubic-bezier(.4,0,.2,1);
+}
+
+/* ── Controls bar ───────────────────────────────────────────── */
 .chart-controls {
-  max-width: 112rem; /* 7xl */
+  max-width: 112rem;
   margin: 0 auto;
-  padding-left: 2rem;
-  padding-right: 2rem;
+  padding: 0 1.5rem;
 }
 
 .chart-controls-inner {
-  background-color: #fff;
-  border-radius: 0.75rem; /* rounded-xl */
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  border: 1px solid #e5e7eb; /* gray-200 */
-  padding: 1.5rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-card);
+  padding: 0.85rem 1.4rem;
+  box-shadow: var(--shadow-card);
+  animation: fadeUp .28s ease both;
 }
 
 .chart-controls-inner-md {
-  padding: 0rem;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.6rem;
 }
-
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   .chart-controls-inner-md {
     flex-direction: row;
     align-items: center;
@@ -29,316 +99,356 @@
   }
 }
 
-/* Time range picker */
+/* ── Time-range buttons ─────────────────────────────────────── */
 .time-range-picker {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.8rem;
+  flex-wrap: wrap;
 }
 
 .time-range-label {
-  font-weight: 500;
-  color: #374151; /* gray-700 */
+  font-family: var(--font-body);
+  font-size: 0.80rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .time-range-buttons {
   display: inline-flex;
-  border-radius: 0.5rem; /* rounded-lg */
-  border: 1px solid #d1d5db; /* gray-300 */
-  background-color: #f9fafb; /* gray-50 */
-  overflow: hidden;
+  background: var(--bg-pill);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-pill);
+  padding: 3px;
+  gap: 2px;
 }
 
 .time-range-buttons button {
+  font-family: var(--font-body);
+  font-size: 0.80rem;
   font-weight: 600;
-  transition: all 0.2s ease;
-  outline: none;
+  padding: 0.36rem 1rem;
   border: none;
-  background-color: white;
-  color: black;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
   cursor: pointer;
-  padding: 0.5rem 1.25rem; /* px-5 py-2.5 */
+  transition: color var(--t), background var(--t), box-shadow var(--t);
+  outline: none;
+  white-space: nowrap;
   user-select: none;
 }
 
 .time-range-buttons button:hover:not(.active) {
-  background-color: #f3f4f6; /* gray-100 */
+  background: var(--bg-pill-hover);
+  color: var(--text-primary);
 }
 
 .time-range-buttons button.active {
-  background-color: #7c3aed; /* purple-600 */
-  color: white;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
+  background: var(--purple);
+  color: #ffffff;
+  box-shadow: var(--shadow-btn);
 }
 
-.time-range-buttons button + button {
-  border-left: 1px solid #d1d5db; /* gray-300 */
-}
-
-/* Mock/Real toggle */
-.mock-toggle {
-  display: flex;
+/* ── Live badge ─────────────────────────────────────────────── */
+.chart-live-badge {
+  display: inline-flex;
   align-items: center;
-  gap: 1.25rem; /* space-x-5 */
-}
-
-.mock-toggle button {
-  border-radius: 0.5rem; /* rounded-lg */
+  gap: 0.4rem;
+  font-family: var(--font-body);
+  font-size: 0.76rem;
   font-weight: 600;
-  transition: all 0.2s ease;
-  outline: none;
-  border: none;
-  cursor: pointer;
-  padding: 0.5rem 1.25rem; /* px-5 py-2.5 */
+  color: var(--green-mid);
+  background: var(--green-light);
+  border: 1px solid rgba(34,139,59,.18);
+  border-radius: var(--radius-badge);
+  padding: 0.26rem 0.8rem;
+  animation: livePulse 2.8s ease-in-out infinite;
+  cursor: default;
   user-select: none;
+  white-space: nowrap;
 }
 
-.mock-toggle button.mock-active {
-  background-color: #7c3aed; /* purple-600 */
-  color: white;
-  box-shadow: 0 4px 6px rgba(124, 58, 237, 0.5);
+@keyframes livePulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: .68; }
 }
 
-.mock-toggle button.mock-inactive {
-  background-color: #e5e7eb; /* gray-200 */
-  color: #1f2937; /* gray-800 */
+/* ── Chart card ─────────────────────────────────────────────── */
+.chart-card {
+  max-width: 112rem;
+  margin: .9rem auto 0;
+  padding: 0 1.5rem 1.5rem;
 }
 
-.mock-toggle button.mock-inactive:hover {
-  background-color: #d1d5db; /* gray-300 */
+.chart-card > .bg {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  animation: fadeUp .35s ease both;
+  animation-delay: .06s;
+  /* no inner gradient — let the chart breathe */
 }
 
-/* Demo Mode badge */
-.demo-mode {
+/* ── Header ─────────────────────────────────────────────────── */
+.chart-card__header,
+.chart-card__header.old-header {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 0.875rem; /* text-sm */
-  color: #4b5563; /* gray-600 */
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 20px 0;
 }
 
-.demo-ping {
-  position: relative;
+/* ── Summary stats ──────────────────────────────────────────── */
+.chart-summary,
+.chart-summary.compact {
   display: flex;
-  height: 0.75rem; /* h-3 */
-  width: 0.75rem; /* w-3 */
+  gap: 0;
+  flex-wrap: wrap;
+  align-items: center;
 }
 
-.demo-ping .ping-animate {
-  position: absolute;
-  inset: 0;
-  border-radius: 9999px;
-  background-color: #a78bfa; /* purple-400 */
-  opacity: 0.75;
-  animation: ping 1s cubic-bezier(0, 0, 0.2, 1) infinite;
+.chart-summary.compact > span,
+.chart-summary > span {
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  padding-right: 16px;
+  margin-right: 16px;
+  border-right: 1px solid var(--border-subtle);
+  line-height: 1.2;
 }
 
-.demo-ping .ping-dot {
-  position: relative;
-  border-radius: 9999px;
-  background-color: #7c3aed; /* purple-500 */
-  height: 0.75rem;
-  width: 0.75rem;
+.chart-summary.compact > span:last-child,
+.chart-summary > span:last-child {
+  border-right: none;
+  padding-right: 0;
+  margin-right: 0;
 }
 
-@keyframes ping {
-  0% {
-    transform: scale(1);
-    opacity: 0.75;
-  }
-  75%,
-  100% {
-    transform: scale(2);
-    opacity: 0;
-  }
+.chart-summary.compact strong,
+.chart-summary strong {
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin-left: 3px;
 }
 
-/* Summary cards */
-.summary-cards {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 1rem;
-  margin-top: 1.5rem;
-  margin-bottom: 1.5rem;
-  padding: 0 1.5rem;
+/* ── Legend pills ───────────────────────────────────────────── */
+.pill-legend {
+  display: flex;
+  gap: 6px;
+  padding: 8px 20px 0;
+  flex-wrap: wrap;
 }
 
-@media (min-width: 768px) {
-  .summary-cards {
-    grid-template-columns: repeat(3, 1fr);
-  }
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-pill);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-badge);
+  padding: 4px 10px 4px 8px;
+  font-family: var(--font-body);
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition: background var(--t), border-color var(--t);
+  cursor: default;
 }
 
-.summary-card {
-  background: white;
-  border: 1px solid #e5e7eb;
-  border-radius: 0.5rem;
-  padding: 1.5rem;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+.pill:hover {
+  background: var(--bg-pill-hover);
+  border-color: var(--border-card);
+  color: var(--text-primary);
+}
+
+.pill .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ── Chart body ─────────────────────────────────────────────── */
+.chart-card__body {
+  padding: 2px 4px 12px;
+}
+
+/* Recharts ResponsiveContainer needs a defined height ancestor */
+.chart-card__body > div {
+  width: 100%;
+}
+
+/* ── Tooltip ────────────────────────────────────────────────── */
+.chart-tooltip {
+  background: rgba(255,255,255,0.96);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--border-card);
+  border-radius: 12px;
+  padding: 10px 14px;
+  box-shadow:
+    0 4px 6px rgba(15,31,24,.06),
+    0 10px 24px rgba(15,31,24,.10);
+  min-width: 168px;
+}
+
+.chart-tooltip__date {
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.chart-tooltip__items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chart-tooltip__row {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 8px;
 }
 
-.icon-wrapper {
-  padding: 0.75rem;
-  border-radius: 9999px;
+.chart-tooltip .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.chart-tooltip .name {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  flex: 1;
+}
+
+.chart-tooltip .value {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin-left: auto;
+}
+
+/* ── Loader ─────────────────────────────────────────────────── */
+.chart-loader {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-}
-
-.icon-green {
-  background-color: #d1fae5;
-  color: #059669;
-  width: 24px;
-  height: 24px;
-}
-
-.icon-blue {
-  background-color: #bfdbfe;
-  color: #2563eb;
-  width: 24px;
-  height: 24px;
-}
-
-.icon-orange {
-  background-color: #fed7aa;
-  color: #ea580c;
-  width: 24px;
-  height: 24px;
-}
-
-.summary-text h3 {
-  font-size: 0.875rem;
-  color: black;
-  margin: 0;
+  padding: 80px 0;
+  gap: 12px;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 0.82rem;
   font-weight: 500;
 }
 
-.summary-text p {
-  font-size: 1.5rem;
-  font-weight: 600;
-  margin: 0.25rem 0 0 0;
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  color: black;
+.spinner-lg {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid var(--green-light);
+  border-top-color: var(--green-mid);
+  animation: spin .72s linear infinite;
 }
 
-.summary-text p span {
-  font-size: 0.75rem;
-  color: black;
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Recharts overrides ─────────────────────────────────────── */
+
+/* Axis ticks */
+.recharts-cartesian-axis-tick text {
+  font-family: var(--font-mono) !important;
+  fill: var(--text-muted) !important;
+  font-size: 10.5px !important;
 }
 
-/* Chart title (kept) */
-.chart-labels {
-  font-size: 1.125rem; /* text-lg */
-  font-weight: 600;
-  color: black;
-  margin-bottom: 0.5rem;
+/* Axis labels */
+.recharts-label {
+  font-family: var(--font-body) !important;
+  fill: var(--text-muted) !important;
+  font-size: 10px !important;
 }
 
-/* ========= Add-on styles for pro look ========= */
-
-/* Chart Card Shell */
-.chart-card{
-  max-width: 112rem;
-  margin: 1rem auto 0;
-  padding-left: 2rem; padding-right: 2rem;
-}
-.chart-card > .bg{
-  background: linear-gradient(180deg, #ffffff, #fbfdfc);
-  border: 1px solid #edf1ef;
-  border-radius: 16px;
-  box-shadow: 0 10px 28px rgba(2,8,23,.08);
+/* Grid lines — very faint */
+.recharts-cartesian-grid-horizontal line {
+  stroke: #eaeeec !important;
+  stroke-dasharray: none !important;
+  stroke-width: 1 !important;
 }
 
-/* Header */
-.chart-card__header{
-  display:flex; align-items:center; justify-content:space-between;
-  gap:12px; padding: 20px 24px 8px;
-}
-.chart-summary{
-  display:flex; gap:14px; flex-wrap:wrap; color:#64748b; font-size:.95rem;
+.recharts-cartesian-grid-vertical line {
+  display: none !important;
 }
 
-/* Body spacing */
-.chart-card__body{ padding: 0 16px 16px; }
-
-/* Custom Tooltip */
-.chart-tooltip{
-  background:#0b1720; color:#fff; border-radius:12px; padding:10px 12px;
-  box-shadow: 0 14px 30px rgba(2,8,23,.28);
-}
-.chart-tooltip__date{ font-weight:800; opacity:.95; margin-bottom:6px; }
-.chart-tooltip__items{ display:flex; flex-direction:column; gap:6px; }
-.chart-tooltip__row{ display:flex; align-items:center; gap:8px; font-weight:600; }
-.chart-tooltip .dot{ width:8px; height:8px; border-radius:50%; display:inline-block; }
-.chart-tooltip .name{ opacity:.9; }
-.chart-tooltip .value{ margin-left:auto; }
-
-/* Legend pills */
-.pill-legend{ display:flex; gap:10px; padding: 6px 16px 0; flex-wrap:wrap; }
-.pill{
-  display:inline-flex; align-items:center; gap:8px;
-  background:#f8fafb; border:1px solid #edf1ef; border-radius:999px;
-  padding:6px 10px; font-weight:700; color:#0b1720; font-size:.9rem;
-}
-.pill .dot{ width:8px; height:8px; border-radius:50%; display:inline-block; }
-
-/* Loader */
-.chart-loader{
-  display:flex; flex-direction:column; align-items:center; justify-content:center;
-  padding: 64px 0; color:#64748b;
-}
-.spinner-lg{
-  width:42px; height:42px; border-radius:50%;
-  border:4px solid #16a34a33; border-top-color:#16a34a; animation: spin .8s linear infinite;
-  margin-bottom:10px;
-}
-@keyframes spin{ to{ transform: rotate(360deg) } }
-
-/* =========================================================
-   ✅ OLD UI FEEL (compact header + clean alignment)
-   Add these to restore your old layout for averages + spacing
-   ========================================================= */
-
-/* if you're using: <div className="chart-card__header old-header"> */
-.chart-card__header.old-header{
-  justify-content: flex-end;
-  padding: 14px 24px 6px; /* less top whitespace */
+/* Axis lines */
+.recharts-cartesian-axis-line {
+  stroke: #e4e9e6 !important;
 }
 
-/* if you're using: <div className="chart-summary compact"> */
-.chart-summary.compact{
-  display:flex;
-  gap:18px;
-  flex-wrap:wrap;
-  align-items:center;
-  font-size: 0.95rem;
-  color:#64748b;
-}
-.chart-summary.compact strong{
-  color:#334155;
-  font-weight:700;
+/* Tooltip cursor — dashed like reference image */
+.recharts-tooltip-cursor {
+  stroke: rgba(59,130,246,0.30) !important;
+  stroke-dasharray: 5 4 !important;
+  stroke-width: 1.5px !important;
 }
 
-/* reduce extra top padding inside body so chart is not pushed down */
-.chart-card__body{
-  padding-top: 6px;
+/* Reference area strokes override → dashed */
+.recharts-reference-area-rect {
+  /* handled via ReferenceArea props in JSX */
 }
 
-/* Make legend sit nicely like before (not floating too low) */
-.pill-legend{
-  padding-top: 4px;
-  padding-left: 16px;
-  padding-bottom: 8px;
+/* Active dots */
+.recharts-active-dot circle {
+  stroke-width: 2.5px !important;
+  filter: drop-shadow(0 0 4px currentColor);
 }
 
-/* Optional: make chart card look tighter on small screens */
-@media (max-width: 640px){
-  .chart-card{ padding-left: 1rem; padding-right: 1rem; }
-  .chart-controls{ padding-left: 1rem; padding-right: 1rem; }
-  .chart-card__header{ padding-left: 16px; padding-right: 16px; }
+/* Area fill gradients are set via SVG defs in JSX */
+
+/* ── Animations ─────────────────────────────────────────────── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0);   }
+}
+
+/* ── Responsive breakpoints ─────────────────────────────────── */
+@media (max-width: 768px) {
+  .chart-card          { padding: 0 1rem 1.25rem; }
+  .chart-controls      { padding: 0 1rem; }
+  .chart-card__header,
+  .chart-card__header.old-header {
+    padding: 12px 16px 0;
+    justify-content: flex-start;
+  }
+  .pill-legend         { padding-left: 16px; }
+  .chart-summary.compact > span { padding-right: 12px; margin-right: 12px; }
+}
+
+@media (max-width: 480px) {
+  .chart-card          { padding: 0 0.6rem 1rem; }
+  .chart-controls      { padding: 0 0.6rem; }
+  .time-range-buttons button { padding: 0.32rem 0.7rem; font-size: 0.75rem; }
+  .chart-summary.compact > span { font-size: 0.70rem; }
+  .chart-summary.compact strong { font-size: 0.78rem; }
 }

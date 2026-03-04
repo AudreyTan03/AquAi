@@ -1,5 +1,5 @@
 // src/components/InAppToasts.jsx
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import "../css/inapp-toasts.css";
 
 const TONE = {
@@ -22,10 +22,53 @@ const splitBullets = (msg) => {
   return parts;
 };
 
-export default function InAppToasts({ items = [] }) {
+export default function InAppToasts({ items = [], onClose }) {
+  // Local fallback so dismiss works even if parent forgets to remove the item
+  const [localHidden, setLocalHidden] = useState(() => new Set());
+
+  // reset hidden for new ids (so newly pushed toast with same id won't stay hidden)
+  useEffect(() => {
+    const ids = new Set(items.map((i) => i?.id).filter(Boolean));
+    setLocalHidden((prev) => {
+      if (prev.size === 0) return prev;
+      let changed = false;
+      const next = new Set();
+      for (const id of prev) {
+        if (ids.has(id)) next.add(id);
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [items]);
+
+  const visibleItems = useMemo(
+    () => items.filter((n) => n && n.id != null && !localHidden.has(n.id)),
+    [items, localHidden]
+  );
+
+  const dismiss = (n) => {
+    if (!n || n.id == null) return;
+
+    // 1) hide immediately (visual feedback)
+    setLocalHidden((prev) => {
+      const next = new Set(prev);
+      next.add(n.id);
+      return next;
+    });
+
+    // 2) tell parent (so it actually removes from state)
+    // support either per-item onClose OR a global onClose prop
+    try {
+      n.onClose?.(n.id);
+    } catch {}
+    try {
+      onClose?.(n.id);
+    } catch {}
+  };
+
   return (
     <div className="toasts" aria-live="polite" aria-atomic="true">
-      {items.map((n) => {
+      {visibleItems.map((n) => {
         const tone = TONE[n.type] || TONE.info;
         const title = n.title || "Monitoring update";
 
@@ -38,7 +81,14 @@ export default function InAppToasts({ items = [] }) {
             key={n.id}
             className={`toast ${tone.cls}`}
             role="status"
-            onClick={() => n.onClose?.(n.id)}
+            tabIndex={0}
+            onClick={() => dismiss(n)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                dismiss(n);
+              }
+            }}
           >
             <div className="toast__bar" />
 
@@ -67,7 +117,9 @@ export default function InAppToasts({ items = [] }) {
                             </li>
                           ))}
                         </ul>
-                        {hidden > 0 && <div className="toast__more">+ {hidden} more…</div>}
+                        {hidden > 0 && (
+                          <div className="toast__more">+ {hidden} more…</div>
+                        )}
                       </>
                     )}
                   </div>
@@ -77,9 +129,15 @@ export default function InAppToasts({ items = [] }) {
                   type="button"
                   className="toast__close"
                   aria-label="Dismiss"
-                  onClick={(e) => {
+                  onPointerDown={(e) => {
+                    // pointerdown makes it super reliable on mobile/tap
+                    e.preventDefault();
                     e.stopPropagation();
-                    n.onClose?.(n.id);
+                  }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dismiss(n);
                   }}
                 >
                   ✕

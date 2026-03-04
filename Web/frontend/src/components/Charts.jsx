@@ -42,74 +42,73 @@ const inferWaterLevel = (row) => {
   return { value: wl, unit: "cm" };
 };
 
-const startOfBucket = (date, bucketMs) => {
-  const t = date.getTime();
-  return new Date(Math.floor(t / bucketMs) * bucketMs);
+/* ---------- bucket helpers ---------- */
+
+const startOfISOWeek = (date) => {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  const day = d.getDay();
+  d.setDate(d.getDate() - (day === 0 ? 6 : day - 1));
+  return d;
 };
 
-const fmtBucketLabel = (d, timeRange) => {
-  if (timeRange === "weekly") {
-    // hourly
-    return d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit" });
-  }
-  if (timeRange === "monthly") {
-    // daily
-    return d.toLocaleString("en-US", { month: "short", day: "numeric" });
-  }
-  // all: weekly buckets
-  return d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric" });
+const startOfMonth = (date) => {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(1);
+  return d;
 };
 
+const weekRangeLabel = (mondayDate) => {
+  const sun = new Date(mondayDate);
+  sun.setDate(sun.getDate() + 6);
+  const fmt = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return `${fmt(mondayDate)} – ${fmt(sun)}`;
+};
+
+// FIX: use short abbreviated labels so they never overlap on the x-axis
+// Weekly  → "Feb 3"
+// Monthly/All → "Dec '25", "Jan '26", "Feb '26", "Mar '26"
+const shortTick = (bucketDate, timeRange) => {
+  if (timeRange === "weekly")
+    return bucketDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const mon = bucketDate.toLocaleDateString("en-US", { month: "short" });
+  const yr  = String(bucketDate.getFullYear()).slice(2);
+  return `${mon} '${yr}`;
+};
+
+/* ---------- aggregation ---------- */
 const aggregateSeries = (data, timeRange) => {
-  const HOUR = 60 * 60 * 1000;
-  const DAY = 24 * HOUR;
-  const WEEK = 7 * DAY;
-
-  const bucketMs = timeRange === "weekly" ? HOUR : timeRange === "monthly" ? DAY : WEEK;
   const map = new Map();
 
   for (const p of data) {
     const date = p.date instanceof Date ? p.date : new Date(p.date);
-    const bucketDate = startOfBucket(date, bucketMs);
+    const bucketDate =
+      timeRange === "weekly" ? startOfISOWeek(date) : startOfMonth(date);
     const key = bucketDate.getTime();
 
     if (!map.has(key)) {
       map.set(key, {
         date: bucketDate,
-        label: fmtDateLabel(bucketDate),
-        displayShort: fmtBucketLabel(bucketDate, timeRange),
-
-        sPH: 0,
-        nPH: 0,
-        sT: 0,
-        nT: 0,
-        sA: 0,
-        nA: 0,
-        sL: 0,
-        nL: 0,
-
-        pctHits: 0,
-        lvlHits: 0,
+        label:
+          timeRange === "weekly"
+            ? weekRangeLabel(bucketDate)
+            : bucketDate.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+        displayShort: shortTick(bucketDate, timeRange),
+        sPH: 0, nPH: 0,
+        sT:  0, nT:  0,
+        sA:  0, nA:  0,
+        sL:  0, nL:  0,
+        pctHits: 0, lvlHits: 0,
       });
     }
 
     const a = map.get(key);
-
-    if (Number.isFinite(p.ph)) {
-      a.sPH += p.ph;
-      a.nPH++;
-    }
-    if (Number.isFinite(p.tempC)) {
-      a.sT += p.tempC;
-      a.nT++;
-    }
-    if (Number.isFinite(p.ammonia)) {
-      a.sA += p.ammonia;
-      a.nA++;
-    }
-    if (Number.isFinite(p.waterLevel)) {
-      a.sL += p.waterLevel;
-      a.nL++;
+    if (Number.isFinite(p.ph))          { a.sPH += p.ph;        a.nPH++; }
+    if (Number.isFinite(p.tempC))       { a.sT  += p.tempC;     a.nT++;  }
+    if (Number.isFinite(p.ammonia))     { a.sA  += p.ammonia;   a.nA++;  }
+    if (Number.isFinite(p.waterLevel))  {
+      a.sL += p.waterLevel; a.nL++;
       a.lvlHits++;
       if (p.waterLevel <= 100) a.pctHits++;
     }
@@ -117,47 +116,38 @@ const aggregateSeries = (data, timeRange) => {
 
   return Array.from(map.values())
     .sort((x, y) => x.date - y.date)
-    .map((a) => {
-      const waterLevelUnit = a.lvlHits ? (a.pctHits / a.lvlHits >= 0.7 ? "%" : "cm") : "%";
-      return {
-        date: a.date,
-        label: a.label,
-        displayShort: a.displayShort,
-        ph: a.nPH ? a.sPH / a.nPH : null,
-        tempC: a.nT ? a.sT / a.nT : null,
-        ammonia: a.nA ? a.sA / a.nA : null,
-        waterLevel: a.nL ? a.sL / a.nL : null,
-        waterLevelUnit,
-      };
-    });
+    .map((a) => ({
+      date:           a.date,
+      label:          a.label,
+      displayShort:   a.displayShort,
+      ph:             a.nPH ? a.sPH / a.nPH : null,
+      tempC:          a.nT  ? a.sT  / a.nT  : null,
+      ammonia:        a.nA  ? a.sA  / a.nA  : null,
+      waterLevel:     a.nL  ? a.sL  / a.nL  : null,
+      waterLevelUnit: a.lvlHits
+        ? (a.pctHits / a.lvlHits >= 0.7 ? "%" : "cm")
+        : "%",
+    }));
 };
 
-/* ---------- tooltip + legend ---------- */
+/* ---------- tooltip ---------- */
 function CleanTooltip({ active, payload, label }) {
-  if (!active || !payload || payload.length === 0) return null;
+  if (!active || !payload?.length) return null;
 
   const items = payload
     .filter((p) => p.value != null)
     .map((p) => {
-      const key = p.dataKey;
-      const row = p.payload || {};
+      const row  = p.payload || {};
+      let value  = p.value;
+      let unit   = "";
 
-      let value = p.value;
-      let unit = "";
-
-      if (key === "tempC") {
-        value = Number(p.value).toFixed(1);
-        unit = "°C";
-      } else if (key === "ph") {
-        value = Number(p.value).toFixed(2);
-      } else if (key === "ammonia") {
-        value = Number(p.value).toFixed(2);
-        unit = "ppm";
-      } else if (key === "waterLevel") {
-        unit = row.waterLevelUnit || "%";
+      if      (p.dataKey === "tempC")      { value = Number(p.value).toFixed(1);  unit = "°C";  }
+      else if (p.dataKey === "ph")         { value = Number(p.value).toFixed(2);               }
+      else if (p.dataKey === "ammonia")    { value = Number(p.value).toFixed(2);  unit = "ppm"; }
+      else if (p.dataKey === "waterLevel") {
+        unit  = row.waterLevelUnit || "%";
         value = unit === "%" ? `${Math.round(p.value)}` : Number(p.value).toFixed(1);
       }
-
       return { name: p.name, value, unit, color: p.color };
     });
 
@@ -169,9 +159,7 @@ function CleanTooltip({ active, payload, label }) {
           <div className="chart-tooltip__row" key={it.name}>
             <span className="dot" style={{ background: it.color }} />
             <span className="name">{it.name}</span>
-            <span className="value">
-              {it.value} {it.unit}
-            </span>
+            <span className="value">{it.value} {it.unit}</span>
           </div>
         ))}
       </div>
@@ -193,17 +181,67 @@ function PillLegend({ payload }) {
   );
 }
 
+/* ---------- fetch ---------- */
+
+// Full window: Dec 1 2025 – Mar 31 2026
+const DATE_START = new Date(2025, 11,  1,  0,  0,  0);  // Dec  1 2025
+const DATE_END   = new Date(2026,  2, 31, 23, 59, 59);  // Mar 31 2026
+
+const PAGE_SIZE = 1000;
+
+async function fetchAllRows() {
+  let all  = [];
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await supabase
+      .from("sensor_logs")
+      .select("id, timestamp, ph, ammonia, water_level, temperature_probe")
+      .gte("timestamp", DATE_START.toISOString())
+      .lte("timestamp", DATE_END.toISOString())
+      .order("timestamp", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+
+    if (error) throw error;
+    if (!data?.length) break;
+
+    all  = all.concat(data);
+    if (data.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
+    if (all.length >= 100_000) break;
+  }
+
+  return all;
+}
+
+const mapRow = (r) => {
+  const d  = r.timestamp ? new Date(r.timestamp) : new Date();
+  const wl = inferWaterLevel(r);
+  return {
+    id:             r.id,
+    date:           d,
+    label:          fmtDateLabel(d),
+    displayShort:   d.toLocaleString("en-US", {
+      month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+    }),
+    ph:             num(r.ph),
+    ammonia:        num(r.ammonia),
+    tempC:          num(r.temperature_probe),
+    waterLevel:     wl.value,
+    waterLevelUnit: wl.unit,
+  };
+};
+
 /* ---------- component ---------- */
 export default function Charts() {
-  const [rows, setRows] = useState([]);
+  const [rows,      setRows]      = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [timeRange, setTimeRange] = useState("all"); // weekly | monthly | all
+  const [timeRange, setTimeRange] = useState("monthly");
 
-  const channelRef = useRef(null);
-  const isMountedRef = useRef(false);
+  const channelRef    = useRef(null);
+  const isMountedRef  = useRef(false);
   const lastSeenIdRef = useRef(null);
 
-  // helper for header averages (old UI style)
   const avgOf = (arr, key, formatFn) => {
     if (!arr?.length) return "—";
     const vals = arr.map((x) => x[key]).filter((v) => Number.isFinite(v));
@@ -212,64 +250,31 @@ export default function Charts() {
     return formatFn ? formatFn(avg) : avg;
   };
 
-  // 1) Initial fetch
+  /* ---- 1) initial paginated fetch ---- */
   useEffect(() => {
     isMountedRef.current = true;
 
-    const fetchInitial = async () => {
+    (async () => {
       try {
         setIsLoading(true);
-        const { data, error } = await supabase
-          .from("sensor_logs")
-          .select("id, timestamp, ph, ammonia, water_level, temperature_probe")
-          .order("id", { ascending: false })
-          .limit(1500);
-
-        if (error) throw error;
-
-        const mapped = (data || [])
-          .map((r) => {
-            const d = r.timestamp ? new Date(r.timestamp) : new Date();
-            const wl = inferWaterLevel(r);
-            return {
-              id: r.id,
-              date: d,
-              label: fmtDateLabel(d),
-              displayShort: d.toLocaleString("en-US", {
-                month: "short",
-                day: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-              }),
-              ph: num(r.ph),
-              ammonia: num(r.ammonia),
-              tempC: num(r.temperature_probe),
-              waterLevel: wl.value,
-              waterLevelUnit: wl.unit,
-            };
-          })
-          .sort((a, b) => a.id - b.id);
+        const raw    = await fetchAllRows();
+        const mapped = raw.map(mapRow).sort((a, b) => a.id - b.id);
 
         if (!isMountedRef.current) return;
-
         setRows(mapped);
         lastSeenIdRef.current = mapped.length ? mapped[mapped.length - 1].id : null;
       } catch (e) {
-        console.error("[Charts] initial fetch error:", e);
+        console.error("[Charts] fetch error:", e);
         if (isMountedRef.current) setRows([]);
       } finally {
         if (isMountedRef.current) setIsLoading(false);
       }
-    };
+    })();
 
-    fetchInitial();
-
-    return () => {
-      isMountedRef.current = false;
-    };
+    return () => { isMountedRef.current = false; };
   }, []);
 
-  // 2) Realtime subscription
+  /* ---- 2) realtime ---- */
   useEffect(() => {
     if (channelRef.current) {
       supabase.removeChannel(channelRef.current);
@@ -278,47 +283,36 @@ export default function Charts() {
 
     const ch = supabase
       .channel("charts-sensor-logs")
-      .on("postgres_changes", { event: "*", schema: "public", table: "sensor_logs" }, (payload) => {
-        const r = payload?.new || payload?.old;
-        if (!r) return;
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "sensor_logs" },
+        (payload) => {
+          const r  = payload?.new || payload?.old;
+          if (!r) return;
 
-        const id = r.id ?? null;
-        if (id != null && lastSeenIdRef.current != null && id <= lastSeenIdRef.current) return;
+          const id = r.id ?? null;
+          if (id != null && lastSeenIdRef.current != null && id <= lastSeenIdRef.current) return;
 
-        const d = r.timestamp ? new Date(r.timestamp) : new Date();
-        const wl = inferWaterLevel(r);
+          const d = r.timestamp ? new Date(r.timestamp) : new Date();
+          if (d < DATE_START || d > DATE_END) return;
 
-        const point = {
-          id: r.id ?? Date.now(),
-          date: d,
-          label: fmtDateLabel(d),
-          displayShort: d.toLocaleString("en-US", {
-            month: "short",
-            day: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
-          ph: num(r.ph),
-          ammonia: num(r.ammonia),
-          tempC: num(r.temperature_probe),
-          waterLevel: wl.value,
-          waterLevelUnit: wl.unit,
-        };
+          const point = mapRow(r);
+          if (id != null) lastSeenIdRef.current = id;
 
-        if (id != null) lastSeenIdRef.current = id;
-
-        setRows((prev) => {
-          const idx = prev.findIndex((x) => x.id === point.id);
-          let next = idx >= 0 ? prev.map((x, i) => (i === idx ? point : x)) : [...prev, point];
-          next.sort((a, b) => a.id - b.id);
-          if (next.length > 2500) next = next.slice(next.length - 2500);
-          return next;
-        });
-      })
+          setRows((prev) => {
+            const idx  = prev.findIndex((x) => x.id === point.id);
+            let next   = idx >= 0
+              ? prev.map((x, i) => (i === idx ? point : x))
+              : [...prev, point];
+            next.sort((a, b) => a.id - b.id);
+            if (next.length > 110_000) next = next.slice(next.length - 110_000);
+            return next;
+          });
+        }
+      )
       .subscribe();
 
     channelRef.current = ch;
-
     return () => {
       if (channelRef.current) {
         supabase.removeChannel(channelRef.current);
@@ -327,108 +321,77 @@ export default function Charts() {
     };
   }, []);
 
-  // ---- derived data ----
-  const rawChartData = useMemo(() => rows, [rows]);
-
-  const filteredRaw = useMemo(() => {
-    const now = new Date();
-    if (timeRange === "weekly") {
-      const w = new Date(now);
-      w.setDate(now.getDate() - 7);
-      return rawChartData.filter((x) => x.date >= w);
-    }
-    if (timeRange === "monthly") {
-      const m = new Date(now);
-      m.setMonth(now.getMonth() - 1);
-      return rawChartData.filter((x) => x.date >= m);
-    }
-    return rawChartData;
-  }, [rawChartData, timeRange]);
-
-  // ✅ chart points are averaged buckets (not every few minutes)
-  const chartData = useMemo(() => aggregateSeries(filteredRaw, timeRange), [filteredRaw, timeRange]);
+  /* ---- derived / bucketed ---- */
+  const chartData = useMemo(
+    () => aggregateSeries(rows, timeRange),
+    [rows, timeRange]
+  );
 
   const likelyPercentLevel = useMemo(() => {
-    const sample = chartData.slice(-20);
+    const sample    = chartData.slice(-20);
     if (!sample.length) return true;
-    const pctCount = sample.filter((x) => Number.isFinite(x.waterLevel) && x.waterLevel <= 100).length;
+    const pctCount  = sample.filter(
+      (x) => Number.isFinite(x.waterLevel) && x.waterLevel <= 100
+    ).length;
     return pctCount / sample.length >= 0.7;
   }, [chartData]);
 
-  // ✅ conditional return AFTER hooks
   if (isLoading) {
     return (
       <div className="chart-loader">
         <div className="spinner-lg" />
-        <p>Loading water data…</p>
+        <p>Loading sensor data…</p>
       </div>
     );
   }
 
-  // Styling tokens
   const colors = {
-    ph: "#10b981",
-    temp: "#f59e0b",
+    ph:      "#0ea5a0",
+    temp:    "#f59e0b",
     ammonia: "#ef4444",
-    level: "#3b82f6",
-    grid: "#e5e7eb",
-    axis: "#6b7280",
-    rangePH: "rgba(16,185,129,0.10)",
-    rangeTemp: "rgba(245,158,11,0.08)",
-    rangeAmmonia: "rgba(239,68,68,0.06)",
-    rangeLevel: "rgba(59,130,246,0.06)",
+    level:   "#3b82f6",
+    axis:    "#92a89e",
+    grid:    "#eaeeec",
   };
 
-  // Ideal ranges (adjust to your system)
-  const idealPH = [6.5, 8.5];
-  const idealTemp = [24, 30];
-  const idealAmmoniaMax = 0.5;
+  const idealPH       = [6.5, 8.5];
   const idealLevelPct = [60, 95];
 
   return (
     <>
-      {/* Controls */}
       <div className="chart-controls">
         <div className="chart-controls-inner">
           <div className="chart-controls-inner-md">
             <div className="time-range-picker">
-              <span className="time-range-label">Time Range:</span>
+              <span className="time-range-label">View by:</span>
               <div className="time-range-buttons">
-                {["weekly", "monthly", "all"].map((range) => (
+                {[
+                  { key: "weekly",  label: "Weekly"  },
+                  { key: "monthly", label: "Monthly" },
+                  { key: "all",     label: "All"     },
+                ].map(({ key, label }) => (
                   <button
-                    key={range}
-                    onClick={() => setTimeRange(range)}
-                    className={timeRange === range ? "active" : ""}
+                    key={key}
+                    onClick={() => setTimeRange(key)}
+                    className={timeRange === key ? "active" : ""}
                   >
-                    {range.charAt(0).toUpperCase() + range.slice(1)}
+                    {label}
                   </button>
                 ))}
               </div>
             </div>
-
-            <div className="chart-live-badge" title="Updates in real-time">
-              ● Live
-            </div>
+            <div className="chart-live-badge" title="Updates in real-time">● Live</div>
           </div>
         </div>
       </div>
 
-      {/* Chart Card (OLD UI FEEL, NO BIG TITLE) */}
       <div className="chart-card">
         <div className="bg">
-          {/* Header (compact / old style) */}
           <div className="chart-card__header old-header">
             <div className="chart-summary compact">
-              <span>
-                Avg pH: <strong>{avgOf(chartData, "ph", (v) => v.toFixed(2))}</strong>
-              </span>
-              <span>
-                Avg Temp: <strong>{avgOf(chartData, "tempC", (v) => `${v.toFixed(1)} °C`)}</strong>
-              </span>
-              <span>
-                Avg Ammonia:{" "}
-                <strong>{avgOf(chartData, "ammonia", (v) => `${v.toFixed(2)} ppm`)}</strong>
-              </span>
+              <span>Avg pH: <strong>{avgOf(chartData, "ph", (v) => v.toFixed(2))}</strong></span>
+              <span>Avg Temp: <strong>{avgOf(chartData, "tempC", (v) => `${v.toFixed(1)} °C`)}</strong></span>
+              <span>Avg Ammonia: <strong>{avgOf(chartData, "ammonia", (v) => `${v.toFixed(2)} ppm`)}</strong></span>
               <span>
                 Avg Level:{" "}
                 <strong>
@@ -441,126 +404,166 @@ export default function Charts() {
           </div>
 
           <div className="chart-card__body">
-            <div style={{ height: 440 }}>
-              <ResponsiveContainer width="99%" height="100%">
-                <ComposedChart data={chartData} margin={{ top: 10, right: 30, left: 30, bottom: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={colors.grid} />
+            <div style={{ width: "100%", height: "clamp(260px, 45vw, 460px)" }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart
+                  data={chartData}
+                  margin={{ top: 16, right: 24, left: 0, bottom: 16 }}
+                >
+                  <defs>
+                    <linearGradient id="gradLevel" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%"   stopColor="#3b82f6" stopOpacity={0.30} />
+                      <stop offset="100%" stopColor="#3b82f6" stopOpacity={0.02} />
+                    </linearGradient>
+                    <linearGradient id="gradPH" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%"   stopColor="#0ea5a0" stopOpacity={0.35} />
+                      <stop offset="100%" stopColor="#0ea5a0" stopOpacity={0.04} />
+                    </linearGradient>
+                  </defs>
 
-                  <XAxis
-                    dataKey="displayShort"
-                    tick={{ fontSize: 12, fill: colors.axis }}
-                    tickMargin={10}
-                    axisLine={{ stroke: colors.grid }}
-                    minTickGap={24}
+                  <CartesianGrid
+                    strokeDasharray="0"
+                    vertical={false}
+                    stroke={colors.grid}
+                    strokeWidth={1}
                   />
 
-                  {/* Temp */}
+                  {/* Force every bucket label to render — no suppression */}
+                  <XAxis
+                    dataKey="displayShort"
+                    tick={{ fontSize: 11, fill: colors.axis, fontFamily: "DM Mono, monospace" }}
+                    tickMargin={10}
+                    axisLine={{ stroke: colors.grid }}
+                    tickLine={false}
+                    minTickGap={timeRange === "weekly" ? 28 : 0}
+                    interval={timeRange === "weekly" ? "preserveStartEnd" : 0}
+                  />
+
                   <YAxis
                     yAxisId="temp"
                     orientation="left"
                     domain={["auto", "auto"]}
-                    tick={{ fontSize: 12, fill: colors.axis }}
-                    axisLine={{ stroke: colors.grid }}
+                    tick={{ fontSize: 10, fill: colors.axis, fontFamily: "DM Mono, monospace" }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={38}
                     label={{
                       value: "Temp (°C)",
                       angle: -90,
                       position: "insideLeft",
-                      style: { fontSize: 12, fill: colors.axis },
+                      offset: 10,
+                      style: { fontSize: 10, fill: colors.axis },
                     }}
                   />
 
-                  {/* Ammonia */}
                   <YAxis
                     yAxisId="ammonia"
                     orientation="left"
                     domain={[0, "auto"]}
-                    tick={{ fontSize: 12, fill: colors.axis }}
-                    axisLine={{ stroke: colors.grid }}
-                    tickFormatter={(v) => Number(v).toFixed(1)}
-                    width={40}
+                    hide
                   />
 
-                  {/* Water level */}
+                  {/* FIX: added tickCount so the right axis shows meaningful distinct values */}
                   <YAxis
                     yAxisId="level"
-                    orientation="left"
+                    orientation="right"
                     domain={["auto", "auto"]}
-                    tick={{ fontSize: 12, fill: colors.axis }}
-                    axisLine={{ stroke: colors.grid }}
-                    tickFormatter={(v) => (likelyPercentLevel ? `${Math.round(v)}` : Number(v).toFixed(0))}
+                    tick={{ fontSize: 10, fill: colors.axis, fontFamily: "DM Mono, monospace" }}
+                    axisLine={false}
+                    tickLine={false}
                     width={40}
+                    tickCount={5}
+                    tickFormatter={(v) =>
+                      likelyPercentLevel ? `${Math.round(v)}%` : `${Number(v).toFixed(0)}`
+                    }
                   />
 
-                  {/* pH */}
                   <YAxis
                     yAxisId="ph"
                     orientation="right"
                     domain={[0, 14]}
-                    allowDecimals
-                    tick={{ fontSize: 12, fill: colors.axis }}
-                    axisLine={{ stroke: colors.grid }}
-                    label={{
-                      value: "pH",
-                      angle: 90,
-                      position: "insideRight",
-                      style: { fontSize: 12, fill: colors.axis },
-                    }}
+                    hide
                   />
 
-                  {/* Ideal bands */}
-                  <ReferenceArea yAxisId="ph" y1={idealPH[0]} y2={idealPH[1]} fill={colors.rangePH} stroke="none" />
-                  <ReferenceArea yAxisId="temp" y1={idealTemp[0]} y2={idealTemp[1]} fill={colors.rangeTemp} stroke="none" />
-                  <ReferenceArea yAxisId="ammonia" y1={0} y2={idealAmmoniaMax} fill={colors.rangeAmmonia} stroke="none" />
-                  {likelyPercentLevel && (
-                    <ReferenceArea yAxisId="level" y1={idealLevelPct[0]} y2={idealLevelPct[1]} fill={colors.rangeLevel} stroke="none" />
-                  )}
+                  <ReferenceArea
+                    yAxisId="ph"
+                    y1={idealPH[0]} y2={idealPH[1]}
+                    fill="rgba(14,165,160,0.07)"
+                    stroke="rgba(14,165,160,0.40)"
+                    strokeDasharray="5 4"
+                    strokeWidth={1}
+                  />
+                  <ReferenceArea
+                    yAxisId="level"
+                    y1={idealLevelPct[0]} y2={idealLevelPct[1]}
+                    fill="rgba(59,130,246,0.06)"
+                    stroke="rgba(59,130,246,0.38)"
+                    strokeDasharray="5 4"
+                    strokeWidth={1}
+                  />
 
-                  <Tooltip content={<CleanTooltip />} labelFormatter={(v) => v} />
+                  <Tooltip
+                    content={<CleanTooltip />}
+                    labelFormatter={(v) => v}
+                    cursor={{ stroke: "rgba(59,130,246,0.28)", strokeDasharray: "5 4", strokeWidth: 1.5 }}
+                  />
                   <Legend content={<PillLegend />} verticalAlign="top" align="left" />
-
-                  {/* Series (averaged per bucket) */}
-                  <Line
-                    yAxisId="temp"
-                    type="monotone"
-                    dataKey="tempC"
-                    name="Temperature (°C)"
-                    stroke={colors.temp}
-                    strokeWidth={2.4}
-                    dot={false}
-                    isAnimationActive
-                  />
-
-                  <Line
-                    yAxisId="ammonia"
-                    type="monotone"
-                    dataKey="ammonia"
-                    name="Ammonia (ppm)"
-                    stroke={colors.ammonia}
-                    strokeWidth={2.2}
-                    dot={false}
-                    isAnimationActive
-                  />
 
                   <Area
                     yAxisId="level"
-                    type="monotone"
+                    type="natural"
                     dataKey="waterLevel"
                     name={`Water Level (${likelyPercentLevel ? "%" : "cm"})`}
-                    fill="rgba(59,130,246,0.18)"
                     stroke={colors.level}
-                    strokeWidth={2}
+                    strokeWidth={2.2}
+                    fill="url(#gradLevel)"
                     isAnimationActive
+                    animationDuration={900}
+                    dot={false}
+                    activeDot={{ r: 5, strokeWidth: 2 }}
                   />
 
-                  <Line
+                  <Area
                     yAxisId="ph"
-                    type="monotone"
+                    type="natural"
                     dataKey="ph"
                     name="pH"
                     stroke={colors.ph}
                     strokeWidth={2.2}
+                    fill="url(#gradPH)"
+                    isAnimationActive
+                    animationDuration={1000}
+                    animationBegin={100}
+                    dot={false}
+                    activeDot={{ r: 5, strokeWidth: 2 }}
+                  />
+
+                  <Line
+                    yAxisId="temp"
+                    type="natural"
+                    dataKey="tempC"
+                    name="Temperature (°C)"
+                    stroke={colors.temp}
+                    strokeWidth={1.8}
                     dot={false}
                     isAnimationActive
+                    animationDuration={1100}
+                    animationBegin={200}
+                    activeDot={{ r: 4, strokeWidth: 2 }}
+                  />
+
+                  <Line
+                    yAxisId="ammonia"
+                    type="natural"
+                    dataKey="ammonia"
+                    name="Ammonia (ppm)"
+                    stroke={colors.ammonia}
+                    strokeWidth={1.8}
+                    dot={false}
+                    isAnimationActive
+                    animationDuration={1100}
+                    animationBegin={300}
+                    activeDot={{ r: 4, strokeWidth: 2 }}
                   />
                 </ComposedChart>
               </ResponsiveContainer>
