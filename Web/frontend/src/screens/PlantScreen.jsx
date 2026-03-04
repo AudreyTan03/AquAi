@@ -2,9 +2,16 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { ref, listAll, getDownloadURL } from "firebase/storage";
 import { storage } from "../config/firebase";
+import { supabase } from "../config/supabase";
 import ChatbotModal from "../components/Chatbot";
 import { Bot } from "lucide-react";
 import PlantManualUploadPanel from "../components/PlantManualUploadPanel";
+
+const norm = (s) =>
+  String(s || "")
+    .toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .trim();
 
 export default function PlantScreen({ onResult }) {
   const [latestImageUrl, setLatestImageUrl] = useState(null);
@@ -12,6 +19,7 @@ export default function PlantScreen({ onResult }) {
   const [error, setError] = useState(null);
   const [chatbotOpenSignal, setChatbotOpenSignal] = useState(null);
 
+  // local UI logs (each row linked to Supabase id via sbId)
   const [logs, setLogs] = useState(() => {
     const saved = localStorage.getItem("plantLogs");
     try {
@@ -23,9 +31,7 @@ export default function PlantScreen({ onResult }) {
 
   // filename example: plant_2026-02-05_22-27-35.jpg
   const extractTimestamp = (filename) => {
-    const match = filename?.match(
-      /plant_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/
-    );
+    const match = filename?.match(/plant_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/);
     if (!match) return 0;
     const date = match[1];
     const time = match[2].replace(/-/g, ":");
@@ -33,9 +39,7 @@ export default function PlantScreen({ onResult }) {
   };
 
   const formatWhen = (filename) => {
-    const match = filename?.match(
-      /plant_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/
-    );
+    const match = filename?.match(/plant_(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/);
     if (!match) return "—";
     return `${match[1]} ${match[2].replace(/-/g, ":")}`;
   };
@@ -45,51 +49,139 @@ export default function PlantScreen({ onResult }) {
     localStorage.setItem("plantLogs", JSON.stringify(next));
   };
 
-  // ✅ Delete row when "Mark Resolved" is clicked (same as Tilapia)
-  const deleteLog = (id) => {
-    const next = logs.filter((l) => l.id !== id);
-    saveLogs(next);
+  // ✅ Mark resolved: updates Supabase status for THAT sbId
+  const markResolved = async (row) => {
+    try {
+      setError(null);
 
-    // update summary chip on HomeScreen (latest remaining log or null)
-    const latestRemaining = next[0];
-    if (onResult) {
-      onResult(latestRemaining ? { health: latestRemaining.health } : null);
+      if (!row?.sbId) {
+        setError("Missing Supabase ID (sbId) for this log row.");
+        return;
+      }
+
+      const { data, error: sbErr } = await supabase
+        .from("plant_detections")
+        .update({ status: "resolved" })
+        .eq("id", row.sbId)
+        .select("id,status")
+        .maybeSingle();
+
+      if (sbErr) {
+        console.error("Supabase resolve error:", sbErr);
+        setError(sbErr.message || "Failed to mark resolved.");
+        return;
+      }
+
+      // sanity check
+      if (!data || norm(data.status) !== "resolved") {
+        console.warn("Resolve update returned:", data);
+      }
+
+      // remove from local UI table
+      const next = logs.filter((l) => l.id !== row.id);
+      saveLogs(next);
+
+      const latestRemaining = next[0];
+      if (onResult) {
+        onResult(latestRemaining ? { health: latestRemaining.health } : null);
+      }
+    } catch (e) {
+      console.error(e);
+      setError("Failed to mark resolved.");
     }
   };
 
-// ✅ Only log if plant is UNHEALTHY
-const addLogIfNew = useCallback(
-  (imageUrl, filename, healthOverride) => {
-    if (!filename) return;
+  // ✅ Add log only if Supabase says unhealthy + NOT manual + NOT resolved
+  const addLogIfNew = useCallback(
+    (imageUrl, filename, sbRow) => {
+      if (!filename || !sbRow) return;
 
-    const exists = logs.some((l) => l.filename === filename);
-    if (exists) return;
+      const status = norm(sbRow.status);
+      const unhealthyCount = Number(sbRow.unhealthy_count ?? 0);
 
-    // Default health if not provided
-    const health = healthOverride ?? "Unhealthy";
+      // never log manual uploads
+      if (status === "manual") return;
 
-    // 🚨 DO NOT LOG if healthy
-    if (health !== "Unhealthy") return;
+      // don't log resolved / healthy
+      if (status === "resolved") return;
+      if (unhealthyCount <= 0) return;
 
-    const newLog = {
-      id: `${Date.now()}_${Math.random().toString(16).slice(2)}`,
-      when: formatWhen(filename),
-      filename,
-      imageUrl,
-      health: "Unhealthy",
-    };
+      setLogs((prev) => {
+        const exists = prev.some(
+          (l) => l.sbId === sbRow.id || l.filename === filename
+        );
+        if (exists) return prev;
 
-    const next = [newLog, ...logs].slice(0, 25);
-    saveLogs(next);
+        const newLog = {
+          id: `${Date.now()}_${Math.random().toString(16).slice(2)}`,
+          sbId: sbRow.id, // ✅ reliable supabase pk
+          when: formatWhen(filename),
+          filename,
+          imageUrl,
+          health: "Unhealthy",
+        };
 
-    if (onResult) onResult({ health: "Unhealthy" });
-  },
-  [logs, onResult]
-);
+        const next = [newLog, ...prev].slice(0, 25);
+        localStorage.setItem("plantLogs", JSON.stringify(next));
+
+        if (onResult) onResult({ health: "Unhealthy" });
+        return next;
+      });
+    },
+    [onResult]
+  );
+
+  // ✅ Fetch matching Supabase row for this capture
+  // IMPORTANT: Matching by image_url can fail due to Firebase token changes.
+  // Best fix is to store filename in Supabase and match by filename.
+  // If you don't have filename column yet, this fallback tries by raw_json time order.
+  const fetchSupabaseRowForLatest = async (imageUrl, filename) => {
+    // 1) Best: match by filename (if you have column)
+    // If you don't have filename column, this will just error and we fall back.
+    try {
+      const { data, error } = await supabase
+        .from("plant_detections")
+        .select("id, healthy_count, unhealthy_count, status, created_at, image_url, filename")
+        .eq("filename", filename)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (!error && data) return data;
+    } catch {
+      // ignore
+    }
+
+    // 2) Fallback: match by exact image_url (may fail if tokenized changes)
+    const { data: byUrl, error: urlErr } = await supabase
+      .from("plant_detections")
+      .select("id, healthy_count, unhealthy_count, status, created_at, image_url")
+      .eq("image_url", imageUrl)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (!urlErr && byUrl) return byUrl;
+
+    // 3) Last fallback: just get latest non-manual detection row
+    const { data: latest, error: lastErr } = await supabase
+      .from("plant_detections")
+      .select("id, healthy_count, unhealthy_count, status, created_at, image_url")
+      .neq("status", "manual")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (lastErr) {
+      console.error("Supabase fallback error:", lastErr);
+      return null;
+    }
+    return latest ?? null;
+  };
 
   const fetchLatestImage = useCallback(async () => {
     try {
-      const folderRef = ref(storage, "plant");
+      const folderRef = ref(storage, "plant"); // ✅ realtime only
       const response = await listAll(folderRef);
 
       if (!response.items.length) {
@@ -109,8 +201,10 @@ const addLogIfNew = useCallback(
       setLatestFilename(latest.name);
       setError(null);
 
-      // ✅ logs come from realtime ONLY
-      addLogIfNew(url, latest.name);
+      const sbRow = await fetchSupabaseRowForLatest(url, latest.name);
+      if (!sbRow) return;
+
+      addLogIfNew(url, latest.name, sbRow);
     } catch (err) {
       console.error(err);
       setLatestImageUrl(null);
@@ -125,8 +219,6 @@ const addLogIfNew = useCallback(
     return () => clearInterval(interval);
   }, [fetchLatestImage]);
 
-
-  
   const openChatForRow = (row) => {
     const prompt = `
 Analyze this plant health log for my Aquaponics system and give recommended actions.
@@ -137,9 +229,9 @@ Capture:
 - Current Health Status: ${row.health}
 
 Provide:
-1) Potential nutrient deficiencies (e.g., Nitrogen, Iron) based on visual health.
+1) Potential nutrient deficiencies (e.g., Nitrogen, Iron).
 2) Immediate adjustments to water flow or lighting.
-3) How this might affect the Tilapia in the tank.
+3) Impact on Tilapia in the tank.
 `.trim();
 
     setChatbotOpenSignal({ open: true, prompt, nonce: Date.now() });
@@ -150,7 +242,6 @@ Provide:
       <ChatbotModal openSignal={chatbotOpenSignal} />
 
       <div className="tilapia-wrap">
-        {/* ✅ Split top into 2 halves */}
         <div className="tilapia-top tilapia-split">
           {/* LEFT: realtime latest capture */}
           <div className="tilapia-card">
@@ -183,7 +274,7 @@ Provide:
             )}
           </div>
 
-          {/* RIGHT: manual upload only (NOT logged) */}
+          {/* RIGHT: manual upload */}
           <div className="tilapia-card">
             <div className="tilapia-card-head">
               <div className="tilapia-card-title">
@@ -204,7 +295,6 @@ Provide:
               <div className="tilapia-sub">Picture • Status • Resolved</div>
             </div>
 
-            {/* ✅ Clear button */}
             <button
               className="t-btn t-btn-ghost"
               type="button"
@@ -218,13 +308,11 @@ Provide:
             </button>
           </div>
 
-          
-
           {logs.length === 0 ? (
             <div className="tilapia-empty">
               <div className="tilapia-empty-title">No logs yet</div>
               <div className="tilapia-empty-sub">
-                Only realtime captures will auto-log here.
+                Only realtime captures that are UNHEALTHY will auto-log here.
               </div>
             </div>
           ) : (
@@ -233,7 +321,7 @@ Provide:
                 <thead>
                   <tr>
                     <th>Picture</th>
-                    <th>Unhealthy</th>
+                    <th>Status</th>
                     <th>Resolved</th>
                   </tr>
                 </thead>
@@ -243,7 +331,7 @@ Provide:
                     <tr key={row.id}>
                       <td>
                         <div className="t-pic-cell">
-                          <img src={row.imageUrl} alt={row.filename} className="t-thumb" loading="lazy" />
+                          <img src={row.imageUrl} alt={row.filename} className="t-thumb" />
                           <div className="t-pic-meta">
                             <div className="t-when">{row.when}</div>
                             <div className="t-file">{row.filename}</div>
@@ -252,29 +340,21 @@ Provide:
                       </td>
 
                       <td>
-  <span className="t-pill bad">Unhealthy</span>
+                        <span className="t-pill bad">{row.health}</span>
                       </td>
 
                       <td>
                         <div className="t-actions">
-                          {/* ✅ Delete row on resolve */}
                           <button
                             className="t-btn t-btn-solid"
                             type="button"
-                            onClick={() => deleteLog(row.id)}
+                            onClick={() => markResolved(row)}
                           >
                             Mark Resolved
                           </button>
 
-                          {/* ✅ Ask AI */}
-                          <button
-                            className="t-ai"
-                            type="button"
-                            aria-label="Ask AI"
-                            data-tip="Ask AI"
-                            onClick={() => openChatForRow(row)}
-                          >
-                            <Bot size={16} strokeWidth={2.2} className="t-ai-icon" />
+                          <button className="t-ai" type="button" onClick={() => openChatForRow(row)}>
+                            <Bot size={16} strokeWidth={2.2} />
                           </button>
                         </div>
                       </td>

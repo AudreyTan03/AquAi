@@ -34,7 +34,7 @@ export const processPlantManualImage = async (file) => {
       reader.onerror = reject;
     });
 
-    // 2️⃣ Send to Roboflow (same workflow as uploadPlant.js)
+    // 2️⃣ Send to Roboflow
     const rfRes = await fetch(
       "https://serverless.roboflow.com/infer/workflows/aquaponics-esbi4/custom-workflow-3",
       {
@@ -50,27 +50,30 @@ export const processPlantManualImage = async (file) => {
     const rfJson = await rfRes.json();
     console.log("Roboflow PLANT MANUAL response:", rfJson);
 
-    // 3️⃣ Extract predictions safely (same as uploadPlant.js)
+    // 3️⃣ Extract predictions safely
     const outputs = rfJson.outputs ?? [];
     const firstOutput = outputs[0] ?? {};
     const predictionsArray = firstOutput?.predictions?.predictions ?? [];
 
-    // 4️⃣ Count Healthy vs Unhealthy
+    // 4️⃣ Count Healthy vs Unhealthy (✅ FIX: check 'unhealthy' first)
     let healthy = 0;
     let unhealthy = 0;
 
     predictionsArray.forEach((p) => {
-      const label = (p.class || "").toLowerCase();
-      if (label.includes("healthy")) healthy += 1;
-      else if (label.includes("unhealthy")) unhealthy += 1;
+      const label = String(p.class || "").trim().toLowerCase();
+
+      if (label === "unhealthy plant") unhealthy += 1;
+      else if (label === "healthy plant") healthy += 1;
     });
 
     // Derived health label
-    // If model returns nothing, show "Unknown" (avoid false "Healthy")
     const total = healthy + unhealthy;
-    const health = total === 0 ? "Unknown" : healthy >= unhealthy ? "Healthy" : "Unhealthy";
+    const health = total === 0 ? "Unknown" : unhealthy > 0 ? "Unhealthy" : "Healthy";
 
-    // 5️⃣ Upload annotated image to Firebase (DIFFERENT FOLDER)
+    console.log("Plant count check:", { healthy, unhealthy, health });
+    // (If you prefer majority-rule, use: healthy >= unhealthy ? "Healthy" : "Unhealthy")
+
+    // 5️⃣ Upload annotated image to Firebase (plant_manual/)
     const annotatedB64 = firstOutput?.bounding_box_visualization?.value ?? null;
     const filename = `manual_plant_${formatFilenameTimestamp()}.jpg`;
     const storageRef = ref(storage, `plant_manual/${filename}`);
@@ -87,20 +90,25 @@ export const processPlantManualImage = async (file) => {
       ? `data:image/jpeg;base64,${annotatedB64}`
       : null;
 
-    // 6️⃣ Save data to Supabase (same table by default; flagged manual)
-    await supabase.from("plant_detections").insert({
-      healthy_count: healthy,
+    // 6️⃣ Save data to Supabase (flag manual + ✅ store filename)
+    const { error: sbErr } = await supabase.from("plant_detections").insert({
+      filename, // ✅ requires the filename column you added
       unhealthy_count: unhealthy,
+      healthy_count: healthy,
       status: "manual",
       image_url: imageUrl,
       raw_json: predictionsArray,
     });
 
+    if (sbErr) {
+      console.error("Supabase insert error (plant manual):", sbErr);
+    }
+
     return {
       filename,
       imageUrl,
       health,
-      counts: { healthy, unhealthy },
+      counts: { unhealthy, healthy },
       predictions: predictionsArray,
       annotatedImage: annotatedImageDataUrl,
     };

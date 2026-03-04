@@ -22,8 +22,7 @@ const normalizeClass = (cls) =>
 
 /**
  * Manual upload pipeline:
- * Roboflow -> Firebase (tilapia_manual/) -> Supabase
- * Returns: counts + health + disease + annotatedImage
+ * Roboflow -> Firebase (tilapia_manual/) -> Supabase (ALWAYS insert with status="manual")
  */
 export const processTilapiaManualImage = async (file) => {
   try {
@@ -47,7 +46,7 @@ export const processTilapiaManualImage = async (file) => {
           api_key: "ev6ADBU7kj3gMX5mdznG",
           inputs: { image: { type: "base64", value: base64 } },
         }),
-      },
+      }
     );
 
     const rfJson = await rfRes.json();
@@ -56,7 +55,7 @@ export const processTilapiaManualImage = async (file) => {
     const predictions = firstOutput.prediction?.predictions ?? [];
     const annotatedB64 = firstOutput.bounding_box_visualization?.value ?? null;
 
-    // ✅ NEW CLASS COUNTERS
+    // ✅ CLASS COUNTERS
     let healthy_fish = 0;
     let unhealthy_bloated = 0;
     let unhealthy_eye_bulging = 0;
@@ -77,7 +76,6 @@ export const processTilapiaManualImage = async (file) => {
       else if (cls === "healthy fish") healthy_fish++;
     });
 
-    // Determine overall health
     const totalUnhealthy =
       unhealthy_bloated +
       unhealthy_eye_bulging +
@@ -87,26 +85,21 @@ export const processTilapiaManualImage = async (file) => {
       unhealthy_scale_damage;
 
     let health = "Unknown";
+    if (healthy_fish > 0 && totalUnhealthy === 0) health = "Healthy";
+    else if (totalUnhealthy > 0) health = "Unhealthy";
 
-    if (healthy_fish > 0 && totalUnhealthy === 0) {
-      health = "Healthy";
-    } else if (totalUnhealthy > 0) {
-      health = "Unhealthy";
-    }
-
-    // Upload image to Firebase
+    // Upload image to Firebase (so UI can show annotated image)
     const filename = `manual_tilapia_${formatFilenameTimestamp()}.jpg`;
     const storageRef = ref(storage, `tilapia_manual/${filename}`);
 
     const bytes = Uint8Array.from(atob(annotatedB64 || base64), (c) =>
-      c.charCodeAt(0),
+      c.charCodeAt(0)
     );
-
     await uploadBytes(storageRef, bytes, { contentType: "image/jpeg" });
     const imageUrl = await getDownloadURL(storageRef);
 
-    // Insert into Supabase (UPDATED COLUMNS)
-    await supabase.from("tilapia_detections").insert({
+    // ✅ ALWAYS INSERT INTO SUPABASE (manual is manual)
+    const { error: insertErr } = await supabase.from("tilapia_detections").insert({
       healthy_fish,
       unhealthy_bloated,
       unhealthy_eye_bulging,
@@ -114,10 +107,15 @@ export const processTilapiaManualImage = async (file) => {
       unhealthy_possibly_deceased,
       unhealthy_redness,
       unhealthy_scale_damage,
-      status: "manual",
+      status: "manual", // ✅ ALWAYS manual for file upload
       image_url: imageUrl,
       raw_json: predictions,
     });
+
+    if (insertErr) {
+      console.error("Supabase insert error:", insertErr);
+      throw new Error(insertErr.message || "Failed to insert tilapia detection.");
+    }
 
     const annotatedImageDataUrl = annotatedB64
       ? `data:image/jpeg;base64,${annotatedB64}`
@@ -129,6 +127,16 @@ export const processTilapiaManualImage = async (file) => {
       predictions,
       health,
       annotatedImage: annotatedImageDataUrl,
+      totalUnhealthy,
+      counts: {
+        healthy_fish,
+        unhealthy_bloated,
+        unhealthy_eye_bulging,
+        unhealthy_fin_damage,
+        unhealthy_possibly_deceased,
+        unhealthy_redness,
+        unhealthy_scale_damage,
+      },
     };
   } catch (err) {
     console.error("Error in processTilapiaManualImage:", err);
