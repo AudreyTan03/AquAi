@@ -1387,3 +1387,119 @@
     max-height: clamp(280px, 40vh, 460px);
   }
 }
+
+/* ===========================
+   WC Row Actions (Delete)
+   =========================== */
+.wc-row-actions{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-shrink:0;
+}
+
+.wc-del{
+  width:30px;
+  height:30px;
+  border-radius:10px;
+  border:1px solid rgba(2,8,23,.10);
+  background:linear-gradient(180deg,#ffffff,#f8fafb);
+  color:#0f172a;
+  cursor:pointer;
+  display:grid;
+  place-items:center;
+  font-size:14px;
+  transition:transform .12s ease, box-shadow .12s ease, border-color .12s ease, background .12s ease;
+}
+
+.wc-del:hover{
+  border-color:rgba(239,68,68,.35);
+  box-shadow:0 12px 22px rgba(239,68,68,.12);
+  transform:translateY(-1px);
+}
+
+.wc-del:active{ transform:translateY(0); }
+
+.wc-del:disabled{
+  opacity:.6;
+  cursor:not-allowed;
+  transform:none;
+  box-shadow:none;
+}
+
+/* ===========================
+   Confirm Delete Modal
+   =========================== */
+.wc-modal-backdrop{
+  position:fixed;
+  inset:0;
+  background:rgba(15,23,42,.45);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:16px;
+  z-index:9999;
+}
+
+.wc-modal{
+  width:min(420px, 100%);
+  border-radius:16px;
+  background:#ffffff;
+  border:1px solid rgba(2,8,23,.10);
+  box-shadow:0 20px 60px rgba(2,8,23,.25);
+  padding:14px 14px 12px;
+}
+
+.wc-modal-title{
+  font-weight:900;
+  color:#0b1720;
+  letter-spacing:-.01em;
+  font-size:1rem;
+}
+
+.wc-modal-sub{
+  margin-top:6px;
+  font-size:.86rem;
+  font-weight:600;
+  color:#475569;
+  line-height:1.45;
+}
+
+.wc-modal-actions{
+  display:flex;
+  justify-content:flex-end;
+  gap:10px;
+  margin-top:14px;
+}
+
+.wc-btn{
+  border-radius:12px;
+  padding:9px 12px;
+  font-weight:900;
+  font-size:.88rem;
+  border:1px solid rgba(2,8,23,.10);
+  cursor:pointer;
+  transition:transform .12s ease, box-shadow .12s ease, border-color .12s ease, background .12s ease;
+}
+
+.wc-btn:active{ transform:translateY(1px); }
+
+.wc-btn-ghost{
+  background:linear-gradient(180deg,#ffffff,#f8fafb);
+  color:#0b1720;
+}
+
+.wc-btn-ghost:hover{
+  box-shadow:0 12px 22px rgba(2,8,23,.08);
+  border-color:rgba(2,8,23,.16);
+}
+
+.wc-btn-danger{
+  background:#ef4444;
+  color:#fff;
+  border-color:rgba(239,68,68,.55);
+}
+
+.wc-btn-danger:hover{
+  box-shadow:0 16px 28px rgba(239,68,68,.22);
+}
