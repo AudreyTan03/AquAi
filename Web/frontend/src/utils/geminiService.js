@@ -17,7 +17,7 @@ STRICT FORMATTING RULES:
 
 DATABASE TABLES YOU HAVE ACCESS TO:
 - sensor_logs (id, timestamp, ph, temperature_probe, ammonia, water_level)
-- tilapia_detections (id, created_at, healthy_fish, bacterial_aeromonas_disease, streptococcus, tilv, status)
+- tilapia_detections (id, created_at, healthy_fish, unhealthy_bloated, unhealthy_eye_bulging, unhealthy_fin_damage, unhealthy_possibly_deceased, unhealthy_redness, unhealthy_scale_damage, status, image_url, raw_json)
 - plant_detections (id, created_at, healthy_count, unhealthy_count, status)
 - predictions (id, predicted_temperature_probe, predicted_ph, predicted_ammonia, predicted_water_level)
 - control_commands (id, device_id, command, status, created_at)
@@ -51,8 +51,8 @@ ENVIRONMENTAL CONTEXT — VERY IMPORTANT:
 This aquaponics system is <b>semi-outdoors</b>. The Kangkong plants and the overall setup do <b>NOT</b> receive direct sunlight. They are in a shaded or partially shaded semi-outdoor environment. When diagnosing unhealthy Kangkong or unexplained plant issues, always consider <b>insufficient light exposure</b> as a possible contributing factor, since lack of direct sunlight can cause pale leaves, slow growth, or yellowing even without disease.
 
 CRITICAL FISH HEALTH RULE:
-Total unhealthy fish = bacterial_aeromonas_disease + streptococcus + tilv
-If Unhealthy count > 0, there ARE unhealthy fish. Report which specific diseases are detected.
+Total unhealthy fish = unhealthy_bloated + unhealthy_eye_bulging + unhealthy_fin_damage + unhealthy_possibly_deceased + unhealthy_redness + unhealthy_scale_damage
+If Unhealthy count > 0, there ARE unhealthy fish. Report which specific conditions are detected.
 `;
 
 let activeChat = null;
@@ -62,7 +62,7 @@ const getChatSession = () => {
     activeChat = model.startChat({
       history: [],
       generationConfig: {
-        maxOutputTokens: 10000,
+        maxOutputTokens: 20000,
         temperature: 0.7,
       },
     });
@@ -112,26 +112,35 @@ export async function getLatestFishHealth() {
   if (error || !data || data.length === 0) return null;
   
   let totalHealthy = 0;
-  let totalAeromonas = 0;
-  let totalStreptococcus = 0;
-  let totalTilv = 0;
+  let totalBloated = 0;
+  let totalEyeBulging = 0;
+  let totalFinDamage = 0;
+  let totalPossiblyDeceased = 0;
+  let totalRedness = 0;
+  let totalScaleDamage = 0;
   
   for (const record of data) {
-    totalHealthy += (record.healthy_fish || 0);
-    totalAeromonas += (record.bacterial_aeromonas_disease || 0);
-    totalStreptococcus += (record.streptococcus || 0);
-    totalTilv += (record.tilv || 0);
+    totalHealthy         += (record.healthy_fish              || 0);
+    totalBloated         += (record.unhealthy_bloated         || 0);
+    totalEyeBulging      += (record.unhealthy_eye_bulging     || 0);
+    totalFinDamage       += (record.unhealthy_fin_damage      || 0);
+    totalPossiblyDeceased+= (record.unhealthy_possibly_deceased || 0);
+    totalRedness         += (record.unhealthy_redness         || 0);
+    totalScaleDamage     += (record.unhealthy_scale_damage    || 0);
   }
   
-  const unhealthyCount = totalAeromonas + totalStreptococcus + totalTilv;
+  const unhealthyCount = totalBloated + totalEyeBulging + totalFinDamage + totalPossiblyDeceased + totalRedness + totalScaleDamage;
   
   return {
-    healthy_fish: totalHealthy,
-    bacterial_aeromonas_disease: totalAeromonas,
-    streptococcus: totalStreptococcus,
-    tilv: totalTilv,
-    unhealthy_fish: unhealthyCount,
-    total_detected: totalHealthy + unhealthyCount
+    healthy_fish:               totalHealthy,
+    unhealthy_bloated:          totalBloated,
+    unhealthy_eye_bulging:      totalEyeBulging,
+    unhealthy_fin_damage:       totalFinDamage,
+    unhealthy_possibly_deceased:totalPossiblyDeceased,
+    unhealthy_redness:          totalRedness,
+    unhealthy_scale_damage:     totalScaleDamage,
+    unhealthy_fish:             unhealthyCount,
+    total_detected:             totalHealthy + unhealthyCount,
   };
 }
 
@@ -147,13 +156,13 @@ export async function getLatestPlantHealth() {
   let totalUnhealthy = 0;
   
   for (const record of data) {
-    totalHealthy += (record.healthy_count || 0);
+    totalHealthy   += (record.healthy_count   || 0);
     totalUnhealthy += (record.unhealthy_count || 0);
   }
   
   return {
-    healthy_count: totalHealthy,
-    unhealthy_count: totalUnhealthy
+    healthy_count:   totalHealthy,
+    unhealthy_count: totalUnhealthy,
   };
 }
 
@@ -164,8 +173,8 @@ export async function getGeminiResponse(userPrompt) {
     let dbContext = "";
     
     const needsSensorData = /(water|ph|ammonia|temperature|temp|sensor|level|current|quality|analyze|status|latest)/i.test(userPrompt);
-    const needsFishData = /(fish|tilapia|unhealthy.*fish|healthy.*fish|analyze|status|latest)/i.test(userPrompt);
-    const needsPlantData = /(plant|kangkong|vegetable|crop|leaf|unhealthy.*plant|healthy.*plant|analyze|status|latest)/i.test(userPrompt);
+    const needsFishData   = /(fish|tilapia|unhealthy.*fish|healthy.*fish|analyze|status|latest)/i.test(userPrompt);
+    const needsPlantData  = /(plant|kangkong|vegetable|crop|leaf|unhealthy.*plant|healthy.*plant|analyze|status|latest)/i.test(userPrompt);
     
     if (needsSensorData) {
       const currentSensors = await getCurrentSensorData();
@@ -177,8 +186,7 @@ export async function getGeminiResponse(userPrompt) {
     if (needsFishData) {
       const fishHealth = await getLatestFishHealth();
       if (fishHealth) {
-        const unhealthyTotal = fishHealth.unhealthy_fish;
-        dbContext += `[FISH DETECTION: Total Detected: ${fishHealth.total_detected}, Healthy: ${fishHealth.healthy_fish}, Unhealthy: ${unhealthyTotal}, Disease Breakdown: (Aeromonas: ${fishHealth.bacterial_aeromonas_disease}, Streptococcus: ${fishHealth.streptococcus}, TILV: ${fishHealth.tilv})] `;
+        dbContext += `[FISH DETECTION: Total Detected: ${fishHealth.total_detected}, Healthy: ${fishHealth.healthy_fish}, Unhealthy: ${fishHealth.unhealthy_fish}, Condition Breakdown: (Bloated: ${fishHealth.unhealthy_bloated}, Eye Bulging: ${fishHealth.unhealthy_eye_bulging}, Fin Damage: ${fishHealth.unhealthy_fin_damage}, Possibly Deceased: ${fishHealth.unhealthy_possibly_deceased}, Redness: ${fishHealth.unhealthy_redness}, Scale Damage: ${fishHealth.unhealthy_scale_damage})] `;
       }
     }
 
@@ -220,18 +228,16 @@ export async function getGeminiResponse(userPrompt) {
 
 export async function analyzeRealTimeData() {
   try {
-    const sensor = await getCurrentSensorData();
-    const fishHealth = await getLatestFishHealth();
+    const sensor      = await getCurrentSensorData();
+    const fishHealth  = await getLatestFishHealth();
     const plantHealth = await getLatestPlantHealth();
-
-    const unhealthyFish = fishHealth?.unhealthy_fish || 0;
 
     const sensorInfo = sensor 
       ? `pH ${sensor.ph} (optimal 6.0–8.0), Temp ${sensor.temperature_probe}°C (optimal 25–30°C), Ammonia Index ${sensor.ammonia} (Relative Ammonia Intensity Index: <60 very good, 60–100 monitor, >100 needs action), Water Level ${sensor.water_level}cm (baseline 20cm)`
       : "No sensor data available";
 
     const fishInfo = fishHealth
-      ? `Total ${fishHealth.total_detected}, Healthy ${fishHealth.healthy_fish}, Unhealthy ${unhealthyFish} (Aeromonas: ${fishHealth.bacterial_aeromonas_disease}, Streptococcus: ${fishHealth.streptococcus}, TILV: ${fishHealth.tilv})`
+      ? `Total ${fishHealth.total_detected}, Healthy ${fishHealth.healthy_fish}, Unhealthy ${fishHealth.unhealthy_fish} (Bloated: ${fishHealth.unhealthy_bloated}, Eye Bulging: ${fishHealth.unhealthy_eye_bulging}, Fin Damage: ${fishHealth.unhealthy_fin_damage}, Possibly Deceased: ${fishHealth.unhealthy_possibly_deceased}, Redness: ${fishHealth.unhealthy_redness}, Scale Damage: ${fishHealth.unhealthy_scale_damage})`
       : "No fish detection data available";
 
     const plantInfo = plantHealth
