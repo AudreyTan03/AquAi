@@ -11,18 +11,64 @@ const normalizeClass = (s) =>
     .replace(/[_-]+/g, " ")
     .trim();
 
+const toNum = (v) => {
+  if (v == null) return 0;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+
+const safeJson = (v) => {
+  if (!v) return null;
+  if (typeof v === "object") return v;
+  if (typeof v === "string") {
+    try {
+      return JSON.parse(v);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+};
+
+// Pull count from either column OR raw_json (supports different shapes)
+const getCount = (row, key) => {
+  // 1) direct column
+  const direct = toNum(row?.[key]);
+  if (direct > 0) return direct;
+
+  // 2) raw_json object/string
+  const j = safeJson(row?.raw_json);
+  if (!j) return 0;
+
+  // common shapes:
+  // a) { unhealthy_possibly_deceased: 1 }
+  if (toNum(j?.[key]) > 0) return toNum(j?.[key]);
+
+  // b) { counts: { unhealthy_possibly_deceased: 1 } }
+  if (toNum(j?.counts?.[key]) > 0) return toNum(j?.counts?.[key]);
+
+  // c) { result: { unhealthy_possibly_deceased: 1 } }
+  if (toNum(j?.result?.[key]) > 0) return toNum(j?.result?.[key]);
+
+  // d) { predictions: [{ class: "unhealthy_possibly_deceased", count: 1 }, ...] }
+  const preds = Array.isArray(j?.predictions) ? j.predictions : null;
+  if (preds) {
+    const hit = preds.find((p) => normalizeClass(p?.class) === normalizeClass(key));
+    if (hit) return toNum(hit?.count ?? hit?.confidence ?? 1);
+  }
+
+  return 0;
+};
+
 export default function TilapiaScreen({ onResult }) {
   const [latestImageUrl, setLatestImageUrl] = useState(null);
   const [latestWhen, setLatestWhen] = useState("—");
   const [error, setError] = useState(null);
-
   const [chatbotOpenSignal, setChatbotOpenSignal] = useState(null);
 
-  // Supabase-backed logs
   const [logs, setLogs] = useState([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
 
-  // ---- Helpers
   const formatWhen = (isoOrDateLike) => {
     if (!isoOrDateLike) return "—";
     const d = new Date(isoOrDateLike);
@@ -37,21 +83,21 @@ export default function TilapiaScreen({ onResult }) {
   };
 
   const sumUnhealthy = (row) =>
-    Number(row?.unhealthy_bloated ?? 0) +
-    Number(row?.unhealthy_eye_bulging ?? 0) +
-    Number(row?.unhealthy_fin_damage ?? 0) +
-    Number(row?.unhealthy_possibly_deceased ?? 0) +
-    Number(row?.unhealthy_redness ?? 0) +
-    Number(row?.unhealthy_scale_damage ?? 0);
+    getCount(row, "unhealthy_bloated") +
+    getCount(row, "unhealthy_eye_bulging") +
+    getCount(row, "unhealthy_fin_damage") +
+    getCount(row, "unhealthy_possibly_deceased") +
+    getCount(row, "unhealthy_redness") +
+    getCount(row, "unhealthy_scale_damage");
 
   const buildDiagnosis = (row) => {
     const parts = [];
-    if (Number(row?.unhealthy_bloated ?? 0) > 0) parts.push("Bloated");
-    if (Number(row?.unhealthy_eye_bulging ?? 0) > 0) parts.push("Eye Bulging");
-    if (Number(row?.unhealthy_fin_damage ?? 0) > 0) parts.push("Fin Damage");
-    if (Number(row?.unhealthy_possibly_deceased ?? 0) > 0) parts.push("Possibly Deceased");
-    if (Number(row?.unhealthy_redness ?? 0) > 0) parts.push("Redness");
-    if (Number(row?.unhealthy_scale_damage ?? 0) > 0) parts.push("Scale Damage");
+    if (getCount(row, "unhealthy_bloated") > 0) parts.push("Bloated");
+    if (getCount(row, "unhealthy_eye_bulging") > 0) parts.push("Eye Bulging");
+    if (getCount(row, "unhealthy_fin_damage") > 0) parts.push("Fin Damage");
+    if (getCount(row, "unhealthy_possibly_deceased") > 0) parts.push("Possibly Deceased");
+    if (getCount(row, "unhealthy_redness") > 0) parts.push("Redness");
+    if (getCount(row, "unhealthy_scale_damage") > 0) parts.push("Scale Damage");
     return parts.length ? parts.join(" + ") : "Healthy";
   };
 
@@ -61,13 +107,11 @@ export default function TilapiaScreen({ onResult }) {
     </span>
   );
 
-  // ---- Supabase fetch
   const fetchDetections = useCallback(async () => {
     try {
       setLoadingLogs(true);
       setError(null);
 
-      // ✅ A) Latest Capture = latest NON-manual row
       const { data: latestData, error: latestErr } = await supabase
         .from("tilapia_detections")
         .select(
@@ -76,6 +120,7 @@ export default function TilapiaScreen({ onResult }) {
           created_at,
           status,
           image_url,
+          raw_json,
           healthy_fish,
           unhealthy_bloated,
           unhealthy_eye_bulging,
@@ -99,7 +144,6 @@ export default function TilapiaScreen({ onResult }) {
         setLatestWhen(latest?.created_at ? formatWhen(latest.created_at) : "—");
       }
 
-      // ✅ B) Logs = unhealthy + not resolved + not manual
       const { data, error: sbErr } = await supabase
         .from("tilapia_detections")
         .select(
@@ -119,7 +163,7 @@ export default function TilapiaScreen({ onResult }) {
         `
         )
         .order("created_at", { ascending: false })
-        .limit(100);
+        .limit(200);
 
       if (sbErr) {
         console.error("Supabase tilapia_detections error:", sbErr);
@@ -132,9 +176,9 @@ export default function TilapiaScreen({ onResult }) {
       const rows = Array.isArray(data) ? data : [];
 
       const filtered = rows
-        .filter((r) => normalizeClass(r.status) !== "manual") // exclude manual
-        .filter((r) => normalizeClass(r.status) !== "resolved") // exclude resolved
-        .filter((r) => sumUnhealthy(r) > 0) // only unhealthy
+        .filter((r) => normalizeClass(r.status) !== "manual")
+        .filter((r) => normalizeClass(r.status) !== "resolved")
+        .filter((r) => sumUnhealthy(r) > 0)
         .slice(0, 25)
         .map((r) => ({
           id: r.id,
@@ -167,74 +211,82 @@ export default function TilapiaScreen({ onResult }) {
     return () => clearInterval(interval);
   }, [fetchDetections]);
 
-  // ---- Actions
-
-  // ✅ RESOLVED THING: update + select to confirm
   const markResolved = async (rowId) => {
     try {
       setError(null);
+      const id = String(rowId);
 
-      const { data, error: sbErr } = await supabase
+      setLogs((prev) => prev.filter((l) => String(l.id) !== id));
+
+      const { error: sbErr, count } = await supabase
         .from("tilapia_detections")
-        .update({ status: "resolved" })
-        .eq("id", rowId)
-        .select("id,status")
-        .maybeSingle();
+        .update({ status: "resolved" }, { count: "exact" })
+        .eq("id", id);
 
       if (sbErr) {
         console.error("Supabase resolve error:", sbErr);
         setError(sbErr.message || "Failed to mark resolved.");
+        fetchDetections();
         return;
       }
 
-      if (!data || normalizeClass(data.status) !== "resolved") {
-        console.warn("Resolve update returned:", data);
+      if (!count) {
+        const { data: check, error: checkErr } = await supabase
+          .from("tilapia_detections")
+          .select("id,status,created_at")
+          .eq("id", id)
+          .maybeSingle();
+
+        if (checkErr) {
+          console.error("Resolve verify read error:", checkErr);
+          setError("Mark Resolved failed (no rows updated). This is usually an RLS permission issue.");
+        } else {
+          setError(
+            `Mark Resolved failed (no rows updated). Current status is "${check?.status ?? "null"}". This is usually an RLS permission/ownership issue for older rows.`
+          );
+        }
+
+        fetchDetections();
+        return;
       }
 
       fetchDetections();
     } catch (e) {
       console.error(e);
       setError("Failed to mark resolved.");
+      fetchDetections();
     }
   };
 
-  // ✅ Clear only the rows that are currently “loggable” (unhealthy + not manual + not resolved)
   const clearAllOpenUnhealthy = async () => {
     try {
       setError(null);
 
-      const { error: sbErr } = await supabase
+      const ids = logs.map((l) => String(l.id)).filter(Boolean);
+      if (!ids.length) {
+        fetchDetections();
+        if (onResult) onResult(null);
+        return;
+      }
+
+      setLogs([]);
+
+      const { error: sbErr, count } = await supabase
         .from("tilapia_detections")
-        .update({ status: "resolved" })
-        .neq("status", "manual")
-        .neq("status", "resolved")
-        .gt("unhealthy_bloated", 0) // at least one unhealthy column > 0
-        // NOTE: Supabase "gt" applies to one column only.
-        // So we resolve using IDs from current logs instead for correctness.
-        ;
+        .update({ status: "resolved" }, { count: "exact" })
+        .in("id", ids);
 
-      // The above is not fully correct for OR across columns,
-      // so do the correct method: resolve only IDs you’re showing in the table.
-      // If you prefer this safer approach, use this:
       if (sbErr) {
-        // Fallback to resolving by IDs in logs (correct + safe)
-        const ids = logs.map((l) => l.id).filter(Boolean);
-        if (!ids.length) {
-          fetchDetections();
-          if (onResult) onResult(null);
-          return;
-        }
+        console.error("Supabase clear logs error:", sbErr);
+        setError(sbErr.message || "Failed to clear logs.");
+        fetchDetections();
+        return;
+      }
 
-        const { error: sbErr2 } = await supabase
-          .from("tilapia_detections")
-          .update({ status: "resolved" })
-          .in("id", ids);
-
-        if (sbErr2) {
-          console.error("Supabase clear logs error:", sbErr2);
-          setError(sbErr2.message || "Failed to clear logs.");
-          return;
-        }
+      if (!count) {
+        setError("Clear failed (no rows updated). This is usually an RLS permission/ownership issue.");
+        fetchDetections();
+        return;
       }
 
       fetchDetections();
@@ -242,10 +294,22 @@ export default function TilapiaScreen({ onResult }) {
     } catch (e) {
       console.error(e);
       setError("Failed to clear logs.");
+      fetchDetections();
     }
   };
 
   const openChatForRow = (row) => {
+    const raw = row?.raw || {};
+    const breakdown = [
+      `Healthy Fish: ${toNum(raw.healthy_fish)}`,
+      `Bloated: ${getCount(raw, "unhealthy_bloated")}`,
+      `Eye Bulging: ${getCount(raw, "unhealthy_eye_bulging")}`,
+      `Fin Damage: ${getCount(raw, "unhealthy_fin_damage")}`,
+      `Possibly Deceased: ${getCount(raw, "unhealthy_possibly_deceased")}`,
+      `Redness: ${getCount(raw, "unhealthy_redness")}`,
+      `Scale Damage: ${getCount(raw, "unhealthy_scale_damage")}`,
+    ].join("\n");
+
     const prompt = `
 Analyze this tilapia capture log and give recommended actions.
 
@@ -253,6 +317,10 @@ Capture:
 - Date/Time: ${row.when}
 - Health: ${row.unhealthy ? "Unhealthy" : "Healthy"}
 - Diagnosis: ${row.diagnosis}
+- Supabase ID: ${row.id}
+
+Detection Breakdown:
+${breakdown}
 
 Provide:
 1) likely issue + quick explanation
@@ -274,9 +342,7 @@ Provide:
       <ChatbotModal openSignal={chatbotOpenSignal} />
 
       <div className="tilapia-wrap">
-        {/* TOP */}
         <div className="tilapia-top tilapia-split">
-          {/* LEFT: latest NON-manual from Supabase */}
           <div className="tilapia-card">
             <div className="tilapia-card-head">
               <div className="tilapia-card-title">
@@ -305,7 +371,6 @@ Provide:
             )}
           </div>
 
-          {/* RIGHT: manual upload */}
           <div className="tilapia-card">
             <div className="tilapia-card-head">
               <div className="tilapia-card-title">
@@ -317,7 +382,6 @@ Provide:
           </div>
         </div>
 
-        {/* LOGS */}
         <div className="tilapia-logs-card">
           <div className="tilapia-logs-head">
             <div>
@@ -354,12 +418,7 @@ Provide:
                     <tr key={row.id}>
                       <td>
                         <div className="t-pic-cell">
-                          <img
-                            src={row.imageUrl}
-                            alt="tilapia detection"
-                            className="t-thumb"
-                            loading="lazy"
-                          />
+                          <img src={row.imageUrl} alt="tilapia detection" className="t-thumb" loading="lazy" />
                           <div className="t-pic-meta">
                             <div className="t-when">{row.when}</div>
                             <div className="t-file">{row.id}</div>
@@ -377,11 +436,7 @@ Provide:
 
                       <td>
                         <div className="t-actions">
-                          <button
-                            className="t-btn t-btn-solid"
-                            type="button"
-                            onClick={() => markResolved(row.id)}
-                          >
+                          <button className="t-btn t-btn-solid" type="button" onClick={() => markResolved(row.id)}>
                             Mark Resolved
                           </button>
 

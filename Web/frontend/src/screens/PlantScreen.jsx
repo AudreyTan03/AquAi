@@ -1,5 +1,5 @@
 // src/screens/PlantScreen.jsx
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { ref, listAll, getDownloadURL } from "firebase/storage";
 import { storage } from "../config/firebase";
 import { supabase } from "../config/supabase";
@@ -49,7 +49,7 @@ export default function PlantScreen({ onResult }) {
     localStorage.setItem("plantLogs", JSON.stringify(next));
   };
 
-  // ✅ Mark resolved: updates Supabase status for THAT sbId
+  // ✅ FIXED: Mark resolved (detect 0 rows updated + optimistic UI + rollback)
   const markResolved = async (row) => {
     try {
       setError(null);
@@ -59,27 +59,46 @@ export default function PlantScreen({ onResult }) {
         return;
       }
 
-      const { data, error: sbErr } = await supabase
+      const sbId = String(row.sbId);
+
+      // optimistic remove
+      const prevLogs = logs;
+      const next = logs.filter((l) => String(l.sbId) !== sbId && l.id !== row.id);
+      saveLogs(next);
+
+      const { error: sbErr, count } = await supabase
         .from("plant_detections")
-        .update({ status: "resolved" })
-        .eq("id", row.sbId)
-        .select("id,status")
-        .maybeSingle();
+        .update({ status: "resolved" }, { count: "exact" })
+        .eq("id", sbId);
 
       if (sbErr) {
         console.error("Supabase resolve error:", sbErr);
         setError(sbErr.message || "Failed to mark resolved.");
+        saveLogs(prevLogs);
         return;
       }
 
-      // sanity check
-      if (!data || norm(data.status) !== "resolved") {
-        console.warn("Resolve update returned:", data);
-      }
+      if (!count) {
+        const { data: check, error: checkErr } = await supabase
+          .from("plant_detections")
+          .select("id,status,created_at")
+          .eq("id", sbId)
+          .maybeSingle();
 
-      // remove from local UI table
-      const next = logs.filter((l) => l.id !== row.id);
-      saveLogs(next);
+        if (checkErr) {
+          console.error("Resolve verify read error:", checkErr);
+          setError(
+            "Mark Resolved failed (no rows updated). This is usually an RLS permission issue."
+          );
+        } else {
+          setError(
+            `Mark Resolved failed (no rows updated). Current status is "${check?.status ?? "null"}". This is usually an RLS permission/ownership issue for some rows.`
+          );
+        }
+
+        saveLogs(prevLogs);
+        return;
+      }
 
       const latestRemaining = next[0];
       if (onResult) {
@@ -91,6 +110,50 @@ export default function PlantScreen({ onResult }) {
     }
   };
 
+  // ✅ Clear only what you're showing (safe)
+  const clearAllOpenUnhealthy = async () => {
+    try {
+      setError(null);
+
+      const ids = logs.map((l) => String(l.sbId)).filter(Boolean);
+      if (!ids.length) {
+        localStorage.removeItem("plantLogs");
+        setLogs([]);
+        if (onResult) onResult(null);
+        return;
+      }
+
+      const prev = logs;
+      localStorage.removeItem("plantLogs");
+      setLogs([]);
+
+      const { error: sbErr, count } = await supabase
+        .from("plant_detections")
+        .update({ status: "resolved" }, { count: "exact" })
+        .in("id", ids);
+
+      if (sbErr) {
+        console.error("Supabase clear error:", sbErr);
+        setError(sbErr.message || "Failed to clear logs.");
+        saveLogs(prev);
+        return;
+      }
+
+      if (!count) {
+        setError(
+          "Clear failed (no rows updated). This is usually an RLS permission/ownership issue."
+        );
+        saveLogs(prev);
+        return;
+      }
+
+      if (onResult) onResult(null);
+    } catch (e) {
+      console.error(e);
+      setError("Failed to clear logs.");
+    }
+  };
+
   // ✅ Add log only if Supabase says unhealthy + NOT manual + NOT resolved
   const addLogIfNew = useCallback(
     (imageUrl, filename, sbRow) => {
@@ -99,26 +162,30 @@ export default function PlantScreen({ onResult }) {
       const status = norm(sbRow.status);
       const unhealthyCount = Number(sbRow.unhealthy_count ?? 0);
 
-      // never log manual uploads
       if (status === "manual") return;
-
-      // don't log resolved / healthy
       if (status === "resolved") return;
       if (unhealthyCount <= 0) return;
 
       setLogs((prev) => {
-        const exists = prev.some(
-          (l) => l.sbId === sbRow.id || l.filename === filename
-        );
+        const exists = prev.some((l) => l.sbId === sbRow.id || l.filename === filename);
         if (exists) return prev;
 
         const newLog = {
           id: `${Date.now()}_${Math.random().toString(16).slice(2)}`,
-          sbId: sbRow.id, // ✅ reliable supabase pk
+          sbId: sbRow.id,
           when: formatWhen(filename),
           filename,
           imageUrl,
           health: "Unhealthy",
+          // keep a few useful fields for AI prompt
+          sb: {
+            status: sbRow.status ?? null,
+            healthy_count: sbRow.healthy_count ?? null,
+            unhealthy_count: sbRow.unhealthy_count ?? null,
+            created_at: sbRow.created_at ?? null,
+            image_url: sbRow.image_url ?? null,
+            // don't store raw_json huge in localStorage
+          },
         };
 
         const next = [newLog, ...prev].slice(0, 25);
@@ -132,12 +199,8 @@ export default function PlantScreen({ onResult }) {
   );
 
   // ✅ Fetch matching Supabase row for this capture
-  // IMPORTANT: Matching by image_url can fail due to Firebase token changes.
-  // Best fix is to store filename in Supabase and match by filename.
-  // If you don't have filename column yet, this fallback tries by raw_json time order.
   const fetchSupabaseRowForLatest = async (imageUrl, filename) => {
     // 1) Best: match by filename (if you have column)
-    // If you don't have filename column, this will just error and we fall back.
     try {
       const { data, error } = await supabase
         .from("plant_detections")
@@ -152,7 +215,7 @@ export default function PlantScreen({ onResult }) {
       // ignore
     }
 
-    // 2) Fallback: match by exact image_url (may fail if tokenized changes)
+    // 2) Fallback: match by exact image_url
     const { data: byUrl, error: urlErr } = await supabase
       .from("plant_detections")
       .select("id, healthy_count, unhealthy_count, status, created_at, image_url")
@@ -163,7 +226,7 @@ export default function PlantScreen({ onResult }) {
 
     if (!urlErr && byUrl) return byUrl;
 
-    // 3) Last fallback: just get latest non-manual detection row
+    // 3) Last fallback: latest non-manual
     const { data: latest, error: lastErr } = await supabase
       .from("plant_detections")
       .select("id, healthy_count, unhealthy_count, status, created_at, image_url")
@@ -181,7 +244,7 @@ export default function PlantScreen({ onResult }) {
 
   const fetchLatestImage = useCallback(async () => {
     try {
-      const folderRef = ref(storage, "plant"); // ✅ realtime only
+      const folderRef = ref(storage, "plant");
       const response = await listAll(folderRef);
 
       if (!response.items.length) {
@@ -219,23 +282,60 @@ export default function PlantScreen({ onResult }) {
     return () => clearInterval(interval);
   }, [fetchLatestImage]);
 
-  const openChatForRow = (row) => {
-    const prompt = `
+  // ✅ Ask AI (old vibe) + with Supabase context
+  const openChatForRow = async (row) => {
+    try {
+      setError(null);
+
+      const sbId = row?.sbId ? String(row.sbId) : null;
+
+      // prefer cached sb info
+      let sb = row?.sb || null;
+
+      // if not cached, fetch a small row for better prompt
+      if (!sb && sbId) {
+        const { data, error: sbErr } = await supabase
+          .from("plant_detections")
+          .select("id,status,created_at,healthy_count,unhealthy_count,image_url,filename")
+          .eq("id", sbId)
+          .maybeSingle();
+
+        if (!sbErr && data) sb = data;
+      }
+
+      const prompt = `
 Analyze this plant health log for my Aquaponics system and give recommended actions.
 
 Capture:
-- Filename: ${row.filename}
+- Supabase ID: ${sbId || "N/A"}
+- Filename: ${row.filename || "N/A"}
 - Date/Time: ${row.when}
 - Current Health Status: ${row.health}
+- Image URL: ${row.imageUrl || sb?.image_url || "N/A"}
+
+Detection Summary (from Supabase):
+- status: ${sb?.status ?? "N/A"}
+- healthy_count: ${sb?.healthy_count ?? "N/A"}
+- unhealthy_count: ${sb?.unhealthy_count ?? "N/A"}
 
 Provide:
-1) Potential nutrient deficiencies (e.g., Nitrogen, Iron).
-2) Immediate adjustments to water flow or lighting.
-3) Impact on Tilapia in the tank.
+1) likely issue + quick explanation (nutrients: Nitrogen, Iron, Potassium, etc.)
+2) immediate actions (today) for water flow / lighting / nutrients
+3) monitoring checklist (next 24-48 hrs)
+4) impact on Tilapia + what to watch
+5) questions if data is missing
 `.trim();
 
-    setChatbotOpenSignal({ open: true, prompt, nonce: Date.now() });
+      setChatbotOpenSignal({ open: true, prompt, nonce: Date.now() });
+    } catch (e) {
+      console.error(e);
+      setError("Failed to open Ask AI.");
+    }
   };
+
+  const emptyMsg = useMemo(() => {
+    return "Only realtime captures that are UNHEALTHY will auto-log here.";
+  }, []);
 
   return (
     <>
@@ -295,15 +395,7 @@ Provide:
               <div className="tilapia-sub">Picture • Status • Resolved</div>
             </div>
 
-            <button
-              className="t-btn t-btn-ghost"
-              type="button"
-              onClick={() => {
-                localStorage.removeItem("plantLogs");
-                setLogs([]);
-                if (onResult) onResult(null);
-              }}
-            >
+            <button className="t-btn t-btn-ghost" type="button" onClick={clearAllOpenUnhealthy}>
               Clear
             </button>
           </div>
@@ -311,9 +403,7 @@ Provide:
           {logs.length === 0 ? (
             <div className="tilapia-empty">
               <div className="tilapia-empty-title">No logs yet</div>
-              <div className="tilapia-empty-sub">
-                Only realtime captures that are UNHEALTHY will auto-log here.
-              </div>
+              <div className="tilapia-empty-sub">{emptyMsg}</div>
             </div>
           ) : (
             <div className="tilapia-table-wrap">
@@ -353,9 +443,15 @@ Provide:
                             Mark Resolved
                           </button>
 
-                          <button className="t-ai" type="button" onClick={() => openChatForRow(row)}>
-                            <Bot size={16} strokeWidth={2.2} />
-                          </button>
+                        <button
+                          className="t-ai"
+                          type="button"
+                          aria-label="Ask AI"
+                          data-tip="Ask AI"
+                          onClick={() => openChatForRow(row)}
+                        >
+                          <Bot size={16} strokeWidth={2.2} className="t-ai-icon" />
+                        </button>
                         </div>
                       </td>
                     </tr>
