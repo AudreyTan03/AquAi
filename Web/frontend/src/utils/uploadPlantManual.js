@@ -36,7 +36,7 @@ export const processPlantManualImage = async (file) => {
 
     // 2️⃣ Send to Roboflow
     const rfRes = await fetch(
-      "https://serverless.roboflow.com/infer/workflows/aquaponics-esbi4/custom-workflow-3",
+      "https://serverless.roboflow.com/aquaponics-esbi4/workflows/custom-workflow-3",
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },

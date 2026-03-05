@@ -452,3 +452,15 @@
   .chart-summary.compact > span { font-size: 0.70rem; }
   .chart-summary.compact strong { font-size: 0.78rem; }
 }
+
+/* Non-SVG x labels (prevents tick flicker during line animation) */
+.chart-xlabels{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding: 6px 14px 2px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  user-select: none;
+}

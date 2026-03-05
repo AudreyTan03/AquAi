@@ -266,7 +266,7 @@ Provide:
 
   const emptyMsg = useMemo(() => {
     if (loadingLogs) return "Loading detections…";
-    return "Only UNHEALTHY detections (not resolved) will show here.";
+    return "Only UNHEALTHY detections will show here.";
   }, [loadingLogs]);
 
   return (

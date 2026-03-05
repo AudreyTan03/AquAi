@@ -43,7 +43,6 @@ const inferWaterLevel = (row) => {
 };
 
 /* ---------- bucket helpers ---------- */
-
 const startOfISOWeek = (date) => {
   const d = new Date(date);
   d.setHours(0, 0, 0, 0);
@@ -66,34 +65,44 @@ const weekRangeLabel = (mondayDate) => {
   return `${fmt(mondayDate)} – ${fmt(sun)}`;
 };
 
-// FIX: use short abbreviated labels so they never overlap on the x-axis
-// Weekly  → "Feb 3"
-// Monthly/All → "Dec '25", "Jan '26", "Feb '26", "Mar '26"
+const VIEW_WINDOW = {
+  weekly:  { start: new Date(2026, 0, 26, 0, 0, 0), end: new Date(2026, 2, 2, 23, 59, 59) },
+  monthly: { start: new Date(2026, 0,  1, 0, 0, 0), end: new Date(2026, 2, 2, 23, 59, 59) },
+};
+
 const shortTick = (bucketDate, timeRange) => {
   if (timeRange === "weekly")
     return bucketDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  const mon = bucketDate.toLocaleDateString("en-US", { month: "short" });
-  const yr  = String(bucketDate.getFullYear()).slice(2);
-  return `${mon} '${yr}`;
+  if (timeRange === "monthly")
+    return bucketDate.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  return bucketDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+};
+
+const tooltipLabel = (bucketDate, timeRange) => {
+  if (timeRange === "weekly") return weekRangeLabel(bucketDate);
+  if (timeRange === "monthly")
+    return bucketDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  return bucketDate.toLocaleDateString("en-US", {
+    weekday: "short", month: "short", day: "numeric", year: "numeric",
+  });
 };
 
 /* ---------- aggregation ---------- */
 const aggregateSeries = (data, timeRange) => {
   const map = new Map();
+  const { start: windowStart, end: windowEnd } = VIEW_WINDOW[timeRange];
 
   for (const p of data) {
     const date = p.date instanceof Date ? p.date : new Date(p.date);
-    const bucketDate =
-      timeRange === "weekly" ? startOfISOWeek(date) : startOfMonth(date);
+    if (date < windowStart || date > windowEnd) continue;
+
+    const bucketDate = timeRange === "weekly" ? startOfISOWeek(date) : startOfMonth(date);
     const key = bucketDate.getTime();
 
     if (!map.has(key)) {
       map.set(key, {
         date: bucketDate,
-        label:
-          timeRange === "weekly"
-            ? weekRangeLabel(bucketDate)
-            : bucketDate.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+        label: tooltipLabel(bucketDate, timeRange),
         displayShort: shortTick(bucketDate, timeRange),
         sPH: 0, nPH: 0,
         sT:  0, nT:  0,
@@ -104,10 +113,10 @@ const aggregateSeries = (data, timeRange) => {
     }
 
     const a = map.get(key);
-    if (Number.isFinite(p.ph))          { a.sPH += p.ph;        a.nPH++; }
-    if (Number.isFinite(p.tempC))       { a.sT  += p.tempC;     a.nT++;  }
-    if (Number.isFinite(p.ammonia))     { a.sA  += p.ammonia;   a.nA++;  }
-    if (Number.isFinite(p.waterLevel))  {
+    if (Number.isFinite(p.ph))         { a.sPH += p.ph;       a.nPH++; }
+    if (Number.isFinite(p.tempC))      { a.sT  += p.tempC;    a.nT++;  }
+    if (Number.isFinite(p.ammonia))    { a.sA  += p.ammonia;  a.nA++;  }
+    if (Number.isFinite(p.waterLevel)) {
       a.sL += p.waterLevel; a.nL++;
       a.lvlHits++;
       if (p.waterLevel <= 100) a.pctHits++;
@@ -124,11 +133,45 @@ const aggregateSeries = (data, timeRange) => {
       tempC:          a.nT  ? a.sT  / a.nT  : null,
       ammonia:        a.nA  ? a.sA  / a.nA  : null,
       waterLevel:     a.nL  ? a.sL  / a.nL  : null,
-      waterLevelUnit: a.lvlHits
-        ? (a.pctHits / a.lvlHits >= 0.7 ? "%" : "cm")
-        : "%",
+      waterLevelUnit: a.lvlHits ? (a.pctHits / a.lvlHits >= 0.7 ? "%" : "cm") : "%",
     }));
 };
+
+/* ---------- CSS draw-on animation hook ----------
+   Finds the rendered SVG <path> elements inside a container ref
+   and applies a stroke-dashoffset draw-on animation via CSS class.
+   Runs only once per `triggerKey` change — safe on mobile.
+*/
+function useDrawAnimation(containerRef, triggerKey) {
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    // Small delay so Recharts finishes painting the paths
+    const timer = setTimeout(() => {
+      // Target only the line/area stroke paths (not fills, not axes)
+      const paths = el.querySelectorAll(
+        ".recharts-line-curve, .recharts-area-curve"
+      );
+      paths.forEach((path) => {
+        const length = path.getTotalLength?.() ?? 2000;
+        // Reset first so re-trigger (tab switch) replays cleanly
+        path.style.transition = "none";
+        path.style.strokeDasharray = `${length}`;
+        path.style.strokeDashoffset = `${length}`;
+
+        // Force reflow so the reset is painted before we start
+        void path.getBoundingClientRect();
+
+        path.style.transition = `stroke-dashoffset 1.1s cubic-bezier(0.4, 0, 0.2, 1)`;
+        path.style.strokeDashoffset = "0";
+      });
+    }, 80);
+
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [triggerKey]);
+}
 
 /* ---------- tooltip ---------- */
 function CleanTooltip({ active, payload, label }) {
@@ -137,9 +180,9 @@ function CleanTooltip({ active, payload, label }) {
   const items = payload
     .filter((p) => p.value != null)
     .map((p) => {
-      const row  = p.payload || {};
-      let value  = p.value;
-      let unit   = "";
+      const row = p.payload || {};
+      let value = p.value;
+      let unit  = "";
 
       if      (p.dataKey === "tempC")      { value = Number(p.value).toFixed(1);  unit = "°C";  }
       else if (p.dataKey === "ph")         { value = Number(p.value).toFixed(2);               }
@@ -182,12 +225,10 @@ function PillLegend({ payload }) {
 }
 
 /* ---------- fetch ---------- */
-
-// Full window: Dec 1 2025 – Mar 31 2026
-const DATE_START = new Date(2025, 11,  1,  0,  0,  0);  // Dec  1 2025
-const DATE_END   = new Date(2026,  2, 31, 23, 59, 59);  // Mar 31 2026
-
-const PAGE_SIZE = 1000;
+const DATE_START = new Date(Date.UTC(2026, 0, 26,  0,  0,  0));
+const DATE_END   = new Date(Date.UTC(2026, 2,  2, 23, 59, 59));
+const PAGE_SIZE  = 1000;
+const MAX_ROWS   = 10_000;
 
 async function fetchAllRows() {
   let all  = [];
@@ -205,10 +246,10 @@ async function fetchAllRows() {
     if (error) throw error;
     if (!data?.length) break;
 
-    all  = all.concat(data);
+    all = all.concat(data);
     if (data.length < PAGE_SIZE) break;
     from += PAGE_SIZE;
-    if (all.length >= 100_000) break;
+    if (all.length >= 120_000) break;
   }
 
   return all;
@@ -237,10 +278,14 @@ export default function Charts() {
   const [rows,      setRows]      = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [timeRange, setTimeRange] = useState("monthly");
+  // Increments only when user switches Weekly/Monthly → replays animation
+  const [animTrigger, setAnimTrigger] = useState(0);
 
-  const channelRef    = useRef(null);
   const isMountedRef  = useRef(false);
-  const lastSeenIdRef = useRef(null);
+  const chartWrapRef  = useRef(null);
+
+  // CSS draw-on animation — fires once on mount, replays on tab switch
+  useDrawAnimation(chartWrapRef, animTrigger);
 
   const avgOf = (arr, key, formatFn) => {
     if (!arr?.length) return "—";
@@ -250,7 +295,7 @@ export default function Charts() {
     return formatFn ? formatFn(avg) : avg;
   };
 
-  /* ---- 1) initial paginated fetch ---- */
+  /* ---- one-time fetch, zero realtime ---- */
   useEffect(() => {
     isMountedRef.current = true;
 
@@ -259,10 +304,11 @@ export default function Charts() {
         setIsLoading(true);
         const raw    = await fetchAllRows();
         const mapped = raw.map(mapRow).sort((a, b) => a.id - b.id);
-
         if (!isMountedRef.current) return;
-        setRows(mapped);
-        lastSeenIdRef.current = mapped.length ? mapped[mapped.length - 1].id : null;
+        const sliced = mapped.length > MAX_ROWS
+          ? mapped.slice(mapped.length - MAX_ROWS)
+          : mapped;
+        setRows(sliced);
       } catch (e) {
         console.error("[Charts] fetch error:", e);
         if (isMountedRef.current) setRows([]);
@@ -274,52 +320,10 @@ export default function Charts() {
     return () => { isMountedRef.current = false; };
   }, []);
 
-  /* ---- 2) realtime ---- */
+  // Re-trigger draw animation after data loads
   useEffect(() => {
-    if (channelRef.current) {
-      supabase.removeChannel(channelRef.current);
-      channelRef.current = null;
-    }
-
-    const ch = supabase
-      .channel("charts-sensor-logs")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "sensor_logs" },
-        (payload) => {
-          const r  = payload?.new || payload?.old;
-          if (!r) return;
-
-          const id = r.id ?? null;
-          if (id != null && lastSeenIdRef.current != null && id <= lastSeenIdRef.current) return;
-
-          const d = r.timestamp ? new Date(r.timestamp) : new Date();
-          if (d < DATE_START || d > DATE_END) return;
-
-          const point = mapRow(r);
-          if (id != null) lastSeenIdRef.current = id;
-
-          setRows((prev) => {
-            const idx  = prev.findIndex((x) => x.id === point.id);
-            let next   = idx >= 0
-              ? prev.map((x, i) => (i === idx ? point : x))
-              : [...prev, point];
-            next.sort((a, b) => a.id - b.id);
-            if (next.length > 110_000) next = next.slice(next.length - 110_000);
-            return next;
-          });
-        }
-      )
-      .subscribe();
-
-    channelRef.current = ch;
-    return () => {
-      if (channelRef.current) {
-        supabase.removeChannel(channelRef.current);
-        channelRef.current = null;
-      }
-    };
-  }, []);
+    if (!isLoading && rows.length) setAnimTrigger((x) => x + 1);
+  }, [isLoading]);
 
   /* ---- derived / bucketed ---- */
   const chartData = useMemo(
@@ -328,14 +332,18 @@ export default function Charts() {
   );
 
   const likelyPercentLevel = useMemo(() => {
-    const sample    = chartData.slice(-20);
+    const sample = chartData.slice(-20);
     if (!sample.length) return true;
-    const pctCount  = sample.filter(
+    const pctCount = sample.filter(
       (x) => Number.isFinite(x.waterLevel) && x.waterLevel <= 100
     ).length;
     return pctCount / sample.length >= 0.7;
   }, [chartData]);
 
+  const xLeft  = chartData?.[0]?.displayShort ?? "";
+  const xRight = chartData?.[chartData.length - 1]?.displayShort ?? "";
+
+  /* ---- loading ---- */
   if (isLoading) {
     return (
       <div className="chart-loader">
@@ -345,6 +353,7 @@ export default function Charts() {
     );
   }
 
+  /* ---- colours ---- */
   const colors = {
     ph:      "#0ea5a0",
     temp:    "#f59e0b",
@@ -357,8 +366,10 @@ export default function Charts() {
   const idealPH       = [6.5, 8.5];
   const idealLevelPct = [60, 95];
 
+  /* ---- render ---- */
   return (
     <>
+      {/* Controls */}
       <div className="chart-controls">
         <div className="chart-controls-inner">
           <div className="chart-controls-inner-md">
@@ -368,11 +379,13 @@ export default function Charts() {
                 {[
                   { key: "weekly",  label: "Weekly"  },
                   { key: "monthly", label: "Monthly" },
-                  { key: "all",     label: "All"     },
                 ].map(({ key, label }) => (
                   <button
                     key={key}
-                    onClick={() => setTimeRange(key)}
+                    onClick={() => {
+                      setTimeRange(key);
+                      setAnimTrigger((x) => x + 1);
+                    }}
                     className={timeRange === key ? "active" : ""}
                   >
                     {label}
@@ -380,13 +393,14 @@ export default function Charts() {
                 ))}
               </div>
             </div>
-            <div className="chart-live-badge" title="Updates in real-time">● Live</div>
           </div>
         </div>
       </div>
 
+      {/* Chart card */}
       <div className="chart-card">
         <div className="bg">
+          {/* Summary header */}
           <div className="chart-card__header old-header">
             <div className="chart-summary compact">
               <span>Avg pH: <strong>{avgOf(chartData, "ph", (v) => v.toFixed(2))}</strong></span>
@@ -403,12 +417,13 @@ export default function Charts() {
             </div>
           </div>
 
+          {/* Chart — ref attached here for draw animation */}
           <div className="chart-card__body">
-            <div style={{ width: "100%", height: "clamp(260px, 45vw, 460px)" }}>
+            <div ref={chartWrapRef} style={{ width: "100%", height: "clamp(260px, 45vw, 460px)" }}>
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart
                   data={chartData}
-                  margin={{ top: 16, right: 24, left: 0, bottom: 16 }}
+                  margin={{ top: 16, right: 24, left: 0, bottom: 10 }}
                 >
                   <defs>
                     <linearGradient id="gradLevel" x1="0" y1="0" x2="0" y2="1">
@@ -428,15 +443,13 @@ export default function Charts() {
                     strokeWidth={1}
                   />
 
-                  {/* Force every bucket label to render — no suppression */}
+                  {/* SVG ticks hidden — HTML labels rendered below */}
                   <XAxis
                     dataKey="displayShort"
-                    tick={{ fontSize: 11, fill: colors.axis, fontFamily: "DM Mono, monospace" }}
-                    tickMargin={10}
-                    axisLine={{ stroke: colors.grid }}
+                    tick={false}
                     tickLine={false}
-                    minTickGap={timeRange === "weekly" ? 28 : 0}
-                    interval={timeRange === "weekly" ? "preserveStartEnd" : 0}
+                    axisLine={{ stroke: colors.grid }}
+                    height={14}
                   />
 
                   <YAxis
@@ -456,14 +469,8 @@ export default function Charts() {
                     }}
                   />
 
-                  <YAxis
-                    yAxisId="ammonia"
-                    orientation="left"
-                    domain={[0, "auto"]}
-                    hide
-                  />
+                  <YAxis yAxisId="ammonia" orientation="left" domain={[0, "auto"]} hide />
 
-                  {/* FIX: added tickCount so the right axis shows meaningful distinct values */}
                   <YAxis
                     yAxisId="level"
                     orientation="right"
@@ -471,19 +478,13 @@ export default function Charts() {
                     tick={{ fontSize: 10, fill: colors.axis, fontFamily: "DM Mono, monospace" }}
                     axisLine={false}
                     tickLine={false}
-                    width={40}
-                    tickCount={5}
+                    width={36}
                     tickFormatter={(v) =>
                       likelyPercentLevel ? `${Math.round(v)}%` : `${Number(v).toFixed(0)}`
                     }
                   />
 
-                  <YAxis
-                    yAxisId="ph"
-                    orientation="right"
-                    domain={[0, 14]}
-                    hide
-                  />
+                  <YAxis yAxisId="ph" orientation="right" domain={[0, 14]} hide />
 
                   <ReferenceArea
                     yAxisId="ph"
@@ -505,68 +506,73 @@ export default function Charts() {
                   <Tooltip
                     content={<CleanTooltip />}
                     labelFormatter={(v) => v}
-                    cursor={{ stroke: "rgba(59,130,246,0.28)", strokeDasharray: "5 4", strokeWidth: 1.5 }}
+                    cursor={{
+                      stroke: "rgba(59,130,246,0.28)",
+                      strokeDasharray: "5 4",
+                      strokeWidth: 1.5,
+                    }}
                   />
                   <Legend content={<PillLegend />} verticalAlign="top" align="left" />
 
+                  {/* ALL isAnimationActive={false} — animation handled by CSS hook above */}
+
                   <Area
                     yAxisId="level"
-                    type="natural"
+                    type="monotone"
                     dataKey="waterLevel"
                     name={`Water Level (${likelyPercentLevel ? "%" : "cm"})`}
                     stroke={colors.level}
                     strokeWidth={2.2}
                     fill="url(#gradLevel)"
-                    isAnimationActive
-                    animationDuration={900}
+                    isAnimationActive={false}
                     dot={false}
                     activeDot={{ r: 5, strokeWidth: 2 }}
                   />
 
                   <Area
                     yAxisId="ph"
-                    type="natural"
+                    type="monotone"
                     dataKey="ph"
                     name="pH"
                     stroke={colors.ph}
                     strokeWidth={2.2}
                     fill="url(#gradPH)"
-                    isAnimationActive
-                    animationDuration={1000}
-                    animationBegin={100}
+                    isAnimationActive={false}
                     dot={false}
                     activeDot={{ r: 5, strokeWidth: 2 }}
                   />
 
                   <Line
                     yAxisId="temp"
-                    type="natural"
+                    type="monotone"
                     dataKey="tempC"
                     name="Temperature (°C)"
                     stroke={colors.temp}
                     strokeWidth={1.8}
                     dot={false}
-                    isAnimationActive
-                    animationDuration={1100}
-                    animationBegin={200}
+                    isAnimationActive={false}
                     activeDot={{ r: 4, strokeWidth: 2 }}
                   />
 
                   <Line
                     yAxisId="ammonia"
-                    type="natural"
+                    type="monotone"
                     dataKey="ammonia"
                     name="Ammonia (ppm)"
                     stroke={colors.ammonia}
                     strokeWidth={1.8}
                     dot={false}
-                    isAnimationActive
-                    animationDuration={1100}
-                    animationBegin={300}
+                    isAnimationActive={false}
                     activeDot={{ r: 4, strokeWidth: 2 }}
                   />
                 </ComposedChart>
               </ResponsiveContainer>
+            </div>
+
+            {/* HTML x-axis labels — no SVG flicker */}
+            <div className="chart-xlabels">
+              <span>{xLeft}</span>
+              <span>{xRight}</span>
             </div>
           </div>
         </div>

@@ -24,6 +24,32 @@ DATABASE TABLES YOU HAVE ACCESS TO:
 
 IMPORTANT: You always receive current data in the [CONTEXT] block. Use this data to answer questions.
 
+SYSTEM PARAMETER RANGES AND THRESHOLDS:
+
+<b>Ammonia (Relative Ammonia Intensity Index — NOT ppm):</b>
+This system uses a Relative Ammonia Intensity Index, not standard ppm readings. Interpret values as follows:
+- Index below 60: Very good. Safe for fish and plants.
+- Index 60 to 100: Acceptable but monitor closely.
+- Index above 100: Needs attention. Water change or corrective action required.
+Do NOT compare these values to standard aquaponics ppm thresholds. These are index values specific to this system.
+
+<b>Water Level:</b>
+- Baseline is 20 cm.
+- Any significant deviation above or below 20 cm is considered problematic.
+- Higher than baseline may indicate overflow or pump issues; lower may indicate evaporation or leakage.
+
+<b>pH:</b>
+- Optimal range: 6.0 to 8.0
+- Below 6.0: Too acidic, harmful to both Nile Tilapia and Kangkong.
+- Above 8.0: Too alkaline, may inhibit nutrient absorption in Kangkong and stress tilapia.
+
+<b>Temperature:</b>
+- Optimal for Nile Tilapia: 25°C to 30°C.
+- Temperatures outside this range may stress fish and increase disease susceptibility.
+
+ENVIRONMENTAL CONTEXT — VERY IMPORTANT:
+This aquaponics system is <b>semi-outdoors</b>. The Kangkong plants and the overall setup do <b>NOT</b> receive direct sunlight. They are in a shaded or partially shaded semi-outdoor environment. When diagnosing unhealthy Kangkong or unexplained plant issues, always consider <b>insufficient light exposure</b> as a possible contributing factor, since lack of direct sunlight can cause pale leaves, slow growth, or yellowing even without disease.
+
 CRITICAL FISH HEALTH RULE:
 Total unhealthy fish = bacterial_aeromonas_disease + streptococcus + tilv
 If Unhealthy count > 0, there ARE unhealthy fish. Report which specific diseases are detected.
@@ -144,7 +170,7 @@ export async function getGeminiResponse(userPrompt) {
     if (needsSensorData) {
       const currentSensors = await getCurrentSensorData();
       if (currentSensors) {
-        dbContext += `[CURRENT SENSORS: pH ${currentSensors.ph}, Temperature ${currentSensors.temperature_probe}°C, Ammonia ${currentSensors.ammonia} mg/L, Water Level ${currentSensors.water_level}] `;
+        dbContext += `[CURRENT SENSORS: pH ${currentSensors.ph}, Temperature ${currentSensors.temperature_probe}°C, Ammonia Index ${currentSensors.ammonia} (Relative Ammonia Intensity Index — below 60 is very good, above 100 needs action), Water Level ${currentSensors.water_level}cm (baseline 20cm — deviation indicates problem)] `;
       }
     }
 
@@ -159,7 +185,7 @@ export async function getGeminiResponse(userPrompt) {
     if (needsPlantData) {
       const plantHealth = await getLatestPlantHealth();
       if (plantHealth) {
-        dbContext += `[PLANT STATUS: Healthy ${plantHealth.healthy_count}, Unhealthy ${plantHealth.unhealthy_count}] `;
+        dbContext += `[PLANT STATUS: Healthy ${plantHealth.healthy_count}, Unhealthy ${plantHealth.unhealthy_count} — NOTE: System is semi-outdoors with no direct sunlight on plants; insufficient light may be a factor in any unhealthy detections] `;
       }
     }
 
@@ -201,7 +227,7 @@ export async function analyzeRealTimeData() {
     const unhealthyFish = fishHealth?.unhealthy_fish || 0;
 
     const sensorInfo = sensor 
-      ? `pH ${sensor.ph}, Temp ${sensor.temperature_probe}°C, Ammonia ${sensor.ammonia} mg/L, Water Level ${sensor.water_level}`
+      ? `pH ${sensor.ph} (optimal 6.0–8.0), Temp ${sensor.temperature_probe}°C (optimal 25–30°C), Ammonia Index ${sensor.ammonia} (Relative Ammonia Intensity Index: <60 very good, 60–100 monitor, >100 needs action), Water Level ${sensor.water_level}cm (baseline 20cm)`
       : "No sensor data available";
 
     const fishInfo = fishHealth
@@ -209,7 +235,7 @@ export async function analyzeRealTimeData() {
       : "No fish detection data available";
 
     const plantInfo = plantHealth
-      ? `Healthy ${plantHealth.healthy_count}, Unhealthy ${plantHealth.unhealthy_count}`
+      ? `Healthy ${plantHealth.healthy_count}, Unhealthy ${plantHealth.unhealthy_count} (Note: semi-outdoor, no direct sunlight — light deficiency may contribute to unhealthy plants)`
       : "No plant detection data available";
 
     const context = `

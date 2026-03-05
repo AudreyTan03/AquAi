@@ -21,6 +21,10 @@ const TANK_DEPTH_CM = 40;
 const WATER_LEVEL_BASELINE = 20; // baseline (target)
 const WATER_LEVEL_TOL = 1; // within ±1 is "Healthy"; outside is "Bad"
 
+// ✅ Ammonia rule (your custom)
+const AMMONIA_BAD_ABOVE = 100; // >=100 is BAD/HIGH
+const AMMONIA_BAR_MAX = 150;   // max scale for the bar so 80 is not stuck at the top
+
 const HomeScreen = () => {
   const [data, setData] = useState(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -176,7 +180,12 @@ const HomeScreen = () => {
 
   const phStatus = statusOf(phVal, 6.5, 8.5);
   const tempStatus = statusOf(tempVal, 24, 30);
-  const ammoniaStatus = ammoniaVal == null ? "na" : ammoniaVal <= 0.5 ? "healthy" : "high";
+
+  // ✅ YOUR ammonia rule:
+  // - below 100 => healthy
+  // - >=100 => high
+  const ammoniaStatus =
+    ammoniaVal == null ? "na" : ammoniaVal >= AMMONIA_BAD_ABOVE ? "high" : "healthy";
 
   // ✅ Water level status based on BASELINE=20 (Healthy only near 20, otherwise Bad)
   const waterLevelBaseline = WATER_LEVEL_BASELINE; // applies to current unit ("cm" or "%")
@@ -316,7 +325,7 @@ const HomeScreen = () => {
                   <div className="metric-left">
                     <div className="metric-head"><h4>Ammonia</h4></div>
                     <div className={`status-text ${statusClass(ammoniaStatus)}`}>
-                      {ammoniaStatus === "healthy" ? "Healthy" : ammoniaStatus === "high" ? "High" : "—"}
+                      {ammoniaStatus === "healthy" ? "Good" : ammoniaStatus === "high" ? "Bad" : "—"}
                     </div>
                     <p className={`metric-value ${statusClass(ammoniaStatus)}`}>
                       {ammoniaVal ?? "-"} <span className="unit">RAII</span>
@@ -329,7 +338,15 @@ const HomeScreen = () => {
                     )}
                   </div>
                   <div className="range-right">
-                    <HealthRangeBar value={ammoniaVal} min={0} max={5} healthyMin={0} healthyMax={0.5} unit=" ppm" showStatus={false} />
+                    {/* ✅ Green zone is everything below 100; >=100 is "Bad" */}
+                    <HealthRangeBar
+                      value={ammoniaVal}
+                      min={0}
+                      max={AMMONIA_BAR_MAX}
+                      badAbove={AMMONIA_BAD_ABOVE}
+                      unit=" RAII"
+                      showStatus={false}
+                    />
                   </div>
                 </div>
               </div>
