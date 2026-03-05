@@ -452,39 +452,46 @@ export default function Charts() {
                     height={14}
                   />
 
-                  <YAxis
-                    yAxisId="temp"
-                    orientation="left"
-                    domain={["auto", "auto"]}
-                    tick={{ fontSize: 10, fill: colors.axis, fontFamily: "DM Mono, monospace" }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={38}
-                    label={{
-                      value: "Temp (°C)",
-                      angle: -90,
-                      position: "insideLeft",
-                      offset: 10,
-                      style: { fontSize: 10, fill: colors.axis },
-                    }}
-                  />
+<YAxis
+  yAxisId="temp"
+  orientation="left"
+  domain={["auto", "auto"]}
+  tick={{ fontSize: 10, fill: colors.axis, fontFamily: "DM Mono, monospace" }}
+  axisLine={false}
+  tickLine={false}
+  width={38}
+  tickCount={5}               // ← add this
+  label={{
+    value: "Temp (°C)",
+    angle: -90,
+    position: "insideLeft",
+    offset: 10,
+    style: { fontSize: 10, fill: colors.axis },
+  }}
+/>
 
                   <YAxis yAxisId="ammonia" orientation="left" domain={[0, "auto"]} hide />
 
-                  <YAxis
-                    yAxisId="level"
-                    orientation="right"
-                    domain={["auto", "auto"]}
-                    tick={{ fontSize: 10, fill: colors.axis, fontFamily: "DM Mono, monospace" }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={36}
-                    tickFormatter={(v) =>
-                      likelyPercentLevel ? `${Math.round(v)}%` : `${Number(v).toFixed(0)}`
-                    }
-                  />
+<YAxis
+  yAxisId="level"
+  orientation="right"
+  domain={[0, 100]}          // ← fixed, not auto
+  ticks={[0, 25, 50, 75, 100]}  // ← explicit ticks so they're meaningful
+  tick={{ fontSize: 10, fill: colors.axis, fontFamily: "DM Mono, monospace" }}
+  axisLine={false}
+  tickLine={false}
+  width={36}
+  tickFormatter={(v) =>
+    likelyPercentLevel ? `${Math.round(v)}%` : `${Number(v).toFixed(0)}`
+  }
+/>
 
-                  <YAxis yAxisId="ph" orientation="right" domain={[0, 14]} hide />
+<YAxis
+  yAxisId="ph"
+  orientation="right"
+  domain={[0, 14]}
+  hide                        // ← already hidden, just make sure domain is explicit
+/>
 
                   <ReferenceArea
                     yAxisId="ph"
