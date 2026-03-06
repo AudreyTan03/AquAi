@@ -16,7 +16,7 @@ const AMMONIA_BAD_ABOVE = 100;
 const AMMONIA_BAR_MAX = 150;
 
 // UPDATED: pH standard
-const PH_MIN = 6;
+const PH_MIN = 5.5;
 const PH_MAX = 9;
 
 const WATER_CHANGE_TABLE = "control_commands";
