@@ -1,4 +1,3 @@
-// src/screens/HomeScreen.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../config/supabase";
 import Sidebar from "../components/Sidebar";
@@ -12,9 +11,13 @@ import PlantScreen from "./PlantScreen";
 
 const TANK_DEPTH_CM = 40;
 const WATER_LEVEL_BASELINE = 20;
-const WATER_LEVEL_TOL = 1;
+const WATER_LEVEL_TOL = 5;
 const AMMONIA_BAD_ABOVE = 100;
 const AMMONIA_BAR_MAX = 150;
+
+// UPDATED: pH standard
+const PH_MIN = 6;
+const PH_MAX = 9;
 
 const WATER_CHANGE_TABLE = "control_commands";
 const WATER_CHANGE_COMMAND = "partial_water_change";
@@ -38,6 +41,7 @@ const HomeScreen = () => {
       return null;
     }
   });
+
   const [tilapiaDetectionSummary, setTilapiaDetectionSummary] = useState(() => {
     try {
       const s = localStorage.getItem("tilapiaDetectionSummary");
@@ -112,9 +116,10 @@ const HomeScreen = () => {
     if (!iso) return "";
     try {
       const diff = Date.now() - new Date(iso).getTime();
-      const m = Math.floor(diff / 60000),
-        h = Math.floor(diff / 3600000),
-        d = Math.floor(diff / 86400000);
+      const m = Math.floor(diff / 60000);
+      const h = Math.floor(diff / 3600000);
+      const d = Math.floor(diff / 86400000);
+
       if (m < 1) return "just now";
       if (m < 60) return `${m}m ago`;
       if (h < 24) return `${h}h ago`;
@@ -126,23 +131,40 @@ const HomeScreen = () => {
   };
 
   const readWaterLevel = (entry) => {
-    const pct = num(
-      entry?.water_level_percent ?? entry?.level_percent ?? entry?.waterLevelPercent
+    const pctValue = num(
+      entry?.water_level_percent ??
+        entry?.level_percent ??
+        entry?.waterLevelPercent
     );
-    if (pct != null) return { value: pct, unit: "cm", pct };
+    if (pctValue != null) return { value: pctValue, unit: "%", pct: pctValue };
 
     const cm =
-      num(entry?.water_level_cm ?? entry?.level_cm ?? entry?.water_height_cm ?? entry?.height_cm) ??
+      num(
+        entry?.water_level_cm ??
+          entry?.level_cm ??
+          entry?.water_height_cm ??
+          entry?.height_cm
+      ) ??
       (Number.isFinite(num(entry?.distance_cm))
         ? Math.max(0, TANK_DEPTH_CM - num(entry.distance_cm))
         : null);
-    if (cm != null)
-      return { value: cm, unit: "cm", pct: TANK_DEPTH_CM ? (cm / TANK_DEPTH_CM) * 100 : null };
+
+    if (cm != null) {
+      return {
+        value: cm,
+        unit: "cm",
+        pct: TANK_DEPTH_CM ? (cm / TANK_DEPTH_CM) * 100 : null,
+      };
+    }
 
     const any = num(entry?.water_level ?? entry?.waterLevel);
     if (any != null) {
       if (any >= 0 && any <= 100) return { value: any, unit: "%", pct: any };
-      return { value: any, unit: "cm", pct: TANK_DEPTH_CM ? (any / TANK_DEPTH_CM) * 100 : null };
+      return {
+        value: any,
+        unit: "cm",
+        pct: TANK_DEPTH_CM ? (any / TANK_DEPTH_CM) * 100 : null,
+      };
     }
 
     return { value: null, unit: "cm", pct: null };
@@ -201,12 +223,7 @@ const HomeScreen = () => {
     return () => clearInterval(iv);
   }, []);
 
-  /* ── water logs: non-flicker polling ──
-     Key idea:
-       - Show skeleton ONLY on first load
-       - On subsequent polls, keep list on screen & just set "syncing" pill
-       - Don't clear logs during refetch
-  */
+  /* ── water logs: non-flicker polling ── */
   const lastFetchAtRef = useRef(0);
 
   useEffect(() => {
@@ -215,7 +232,6 @@ const HomeScreen = () => {
     const fetchLogs = async ({ initial = false } = {}) => {
       if (!alive) return;
 
-      // prevent overlapping fetches (causes UI jitter)
       const now = Date.now();
       if (!initial && now - lastFetchAtRef.current < 800) return;
       lastFetchAtRef.current = now;
@@ -237,13 +253,15 @@ const HomeScreen = () => {
 
         if (error) {
           setWaterLogsError(error.message || "Failed to load logs.");
-          // keep existing list (no flicker)
         } else {
-          // only update state if changed (prevents re-render churn)
           const next = rows ?? [];
           setWaterChangeLogs((prev) => {
-            const prevKey = JSON.stringify(prev.map((r) => [r.id, r.status, r.created_at]));
-            const nextKey = JSON.stringify(next.map((r) => [r.id, r.status, r.created_at]));
+            const prevKey = JSON.stringify(
+              prev.map((r) => [r.id, r.status, r.created_at])
+            );
+            const nextKey = JSON.stringify(
+              next.map((r) => [r.id, r.status, r.created_at])
+            );
             return prevKey === nextKey ? prev : next;
           });
           setWaterLogsError(null);
@@ -251,7 +269,6 @@ const HomeScreen = () => {
       } catch {
         if (!alive) return;
         setWaterLogsError("Unexpected error loading logs.");
-        // keep list (no flicker)
       } finally {
         if (!alive) return;
         if (initial) setWaterLogsInitialLoading(false);
@@ -260,7 +277,10 @@ const HomeScreen = () => {
     };
 
     fetchLogs({ initial: true });
-    const t = setInterval(() => fetchLogs({ initial: false }), WATER_CHANGE_POLL_MS);
+    const t = setInterval(
+      () => fetchLogs({ initial: false }),
+      WATER_CHANGE_POLL_MS
+    );
 
     return () => {
       alive = false;
@@ -268,10 +288,7 @@ const HomeScreen = () => {
     };
   }, []);
 
-  /* ── optional: realtime (even smoother, no polling flicker at all)
-     If RLS/realtime is enabled for WATER_CHANGE_TABLE, this keeps it instant.
-     If not enabled, it just silently does nothing harmful.
-  */
+  /* ── optional realtime ── */
   useEffect(() => {
     const channel = supabase
       .channel("wc-logs")
@@ -283,7 +300,6 @@ const HomeScreen = () => {
           if (!row) return;
           if (row.command !== WATER_CHANGE_COMMAND) return;
 
-          // refresh minimally: update list without flashing "loading"
           setWaterChangeLogs((prev) => {
             const copy = [...prev];
 
@@ -298,8 +314,10 @@ const HomeScreen = () => {
               copy.unshift(row);
             }
 
-            // sort + cap
-            copy.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+            copy.sort(
+              (a, b) =>
+                new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+            );
             return copy.slice(0, 25);
           });
         }
@@ -317,7 +335,6 @@ const HomeScreen = () => {
 
     setDeletingId(id);
 
-    // optimistic remove
     let snapshot = null;
     setWaterChangeLogs((prev) => {
       snapshot = prev;
@@ -325,9 +342,12 @@ const HomeScreen = () => {
     });
 
     try {
-      const { error } = await supabase.from(WATER_CHANGE_TABLE).delete().eq("id", id);
+      const { error } = await supabase
+        .from(WATER_CHANGE_TABLE)
+        .delete()
+        .eq("id", id);
+
       if (error) {
-        // rollback
         if (snapshot) setWaterChangeLogs(snapshot);
         setWaterLogsError(error.message || "Failed to delete row.");
       }
@@ -340,7 +360,9 @@ const HomeScreen = () => {
   };
 
   const phVal = num(data?.water_pH ?? data?.ph ?? data?.pH);
-  const tempVal = num(data?.water_temp ?? data?.tempC ?? data?.temperature ?? data?.temperatureC);
+  const tempVal = num(
+    data?.water_temp ?? data?.tempC ?? data?.temperature ?? data?.temperatureC
+  );
   const ammoniaVal = num(
     data?.ammonia ?? data?.ammoniaPPM ?? data?.NH3 ?? data?.TAN ?? data?.ammonia_tan
   );
@@ -351,38 +373,57 @@ const HomeScreen = () => {
   const predAmmoniaNum = num(pred.ammonia);
   const predLevelNum = num(pred.level);
 
-  const phStatus = statusOf(phVal, 6.5, 8.5);
+  // UPDATED: pH uses 6 to 9
+  const phStatus = statusOf(phVal, PH_MIN, PH_MAX);
   const tempStatus = statusOf(tempVal, 24, 30);
-  const ammoniaStatus = ammoniaVal == null ? "na" : ammoniaVal >= AMMONIA_BAD_ABOVE ? "high" : "healthy";
-  const waterLevelStatus = statusOfBaseline(waterLevelVal, WATER_LEVEL_BASELINE, WATER_LEVEL_TOL);
+  const ammoniaStatus =
+    ammoniaVal == null
+      ? "na"
+      : ammoniaVal >= AMMONIA_BAD_ABOVE
+      ? "high"
+      : "healthy";
+  const waterLevelStatus = statusOfBaseline(
+    waterLevelVal,
+    WATER_LEVEL_BASELINE,
+    WATER_LEVEL_TOL
+  );
 
   const waterLevelRange = {
     min: 0,
-    max: waterLevelUnit === "cm" ? 100 : TANK_DEPTH_CM || 40,
+    max: waterLevelUnit === "%" ? 100 : TANK_DEPTH_CM || 40,
     healthyMin: WATER_LEVEL_BASELINE - WATER_LEVEL_TOL,
     healthyMax: WATER_LEVEL_BASELINE + WATER_LEVEL_TOL,
-    unit: " cm",
+    unit: waterLevelUnit === "%" ? " %" : " cm",
   };
 
   useEffect(() => {
-    if (tilapiaDetectionSummary)
-      localStorage.setItem("tilapiaDetectionSummary", JSON.stringify(tilapiaDetectionSummary));
+    if (tilapiaDetectionSummary) {
+      localStorage.setItem(
+        "tilapiaDetectionSummary",
+        JSON.stringify(tilapiaDetectionSummary)
+      );
+    }
   }, [tilapiaDetectionSummary]);
 
   useEffect(() => {
-    if (plantDetectionSummary)
-      localStorage.setItem("plantDetectionSummary", JSON.stringify(plantDetectionSummary));
+    if (plantDetectionSummary) {
+      localStorage.setItem(
+        "plantDetectionSummary",
+        JSON.stringify(plantDetectionSummary)
+      );
+    }
   }, [plantDetectionSummary]);
 
   const waterLogsView = useMemo(() => {
     return (waterChangeLogs || []).map((r) => {
       const done = String(r?.status || "").toLowerCase() === "done";
-      const title = (r?.command ? String(r.command).replace(/_/g, " ") : "Water Change").replace(
-        /\b\w/g,
-        (c) => c.toUpperCase()
-      );
+      const title = (r?.command
+        ? String(r.command).replace(/_/g, " ")
+        : "Water Change"
+      ).replace(/\b\w/g, (c) => c.toUpperCase());
+
       return {
-        id: r?.id, // IMPORTANT: keep stable key
+        id: r?.id,
         when: r?.created_at ?? null,
         title,
         note: r?.device_id ? `Device: ${r.device_id}` : "",
@@ -400,7 +441,6 @@ const HomeScreen = () => {
     <>
       <InAppToasts items={uiNotifs || []} />
 
-      {/* Confirm modal */}
       {confirmDelete && (
         <div className="wc-modal-backdrop" role="dialog" aria-modal="true">
           <div className="wc-modal">
@@ -441,7 +481,6 @@ const HomeScreen = () => {
 
             <section className="dashboard-section">
               <div className="ml-grid">
-                {/* ── LEFT: 2×2 metric cards ── */}
                 <div className="ml-metrics">
                   {/* pH */}
                   <div
@@ -452,6 +491,7 @@ const HomeScreen = () => {
                       <div className="metric-head">
                         <h4>pH</h4>
                       </div>
+
                       <div className={`status-text ${statusClass(phStatus)}`}>
                         {phStatus === "healthy"
                           ? "Healthy"
@@ -461,7 +501,11 @@ const HomeScreen = () => {
                           ? "Low"
                           : "—"}
                       </div>
-                      <p className={`metric-value ${statusClass(phStatus)}`}>{phVal ?? "-"}</p>
+
+                      <p className={`metric-value ${statusClass(phStatus)}`}>
+                        {phVal ?? "-"}
+                      </p>
+
                       {predPhNum != null && (
                         <div className="prediction">
                           <span className="label">Next 1 min:</span>
@@ -469,13 +513,14 @@ const HomeScreen = () => {
                         </div>
                       )}
                     </div>
+
                     <div className="range-right">
                       <HealthRangeBar
                         value={phVal}
                         min={0}
                         max={14}
-                        healthyMin={6.5}
-                        healthyMax={8.5}
+                        healthyMin={PH_MIN}
+                        healthyMax={PH_MAX}
                         showStatus={false}
                       />
                     </div>
@@ -484,25 +529,37 @@ const HomeScreen = () => {
                   {/* Water Level */}
                   <div
                     className="card metric-card card--light"
-                    style={{ borderLeft: `6px solid ${statusColor(waterLevelStatus)}` }}
+                    style={{
+                      borderLeft: `6px solid ${statusColor(waterLevelStatus)}`,
+                    }}
                   >
                     <div className="metric-left">
                       <div className="metric-head">
                         <h4>Water Level</h4>
                       </div>
+
                       <div className={`status-text ${statusClass(waterLevelStatus)}`}>
-                        {waterLevelStatus === "healthy" ? "Healthy" : waterLevelStatus === "bad" ? "Bad" : "—"}
+                        {waterLevelStatus === "healthy"
+                          ? "Healthy"
+                          : waterLevelStatus === "bad"
+                          ? "Bad"
+                          : "—"}
                       </div>
+
                       <p className={`metric-value ${statusClass(waterLevelStatus)}`}>
                         {waterLevelVal != null ? (
                           <>
                             {waterLevelVal}
-                            <span className="unit"> {waterLevelRange.unit.trim()}</span>
+                            <span className="unit">
+                              {" "}
+                              {waterLevelRange.unit.trim()}
+                            </span>
                           </>
                         ) : (
                           "-"
                         )}
                       </p>
+
                       {predLevelNum != null && (
                         <div className="prediction">
                           <span className="label">Next 1 min:</span>
@@ -513,6 +570,7 @@ const HomeScreen = () => {
                         </div>
                       )}
                     </div>
+
                     <div className="range-right">
                       <HealthRangeBar
                         value={waterLevelVal}
@@ -535,13 +593,22 @@ const HomeScreen = () => {
                       <div className="metric-head">
                         <h4>Temperature</h4>
                       </div>
+
                       <div className={`status-text ${statusClass(tempStatus)}`}>
-                        {tempStatus === "healthy" ? "Healthy" : tempStatus === "high" ? "High" : tempStatus === "low" ? "Low" : "—"}
+                        {tempStatus === "healthy"
+                          ? "Healthy"
+                          : tempStatus === "high"
+                          ? "High"
+                          : tempStatus === "low"
+                          ? "Low"
+                          : "—"}
                       </div>
+
                       <p className={`metric-value ${statusClass(tempStatus)}`}>
                         {tempVal ?? "-"}
                         <span className="unit"> °C</span>
                       </p>
+
                       {predTempNum != null && (
                         <div className="prediction">
                           <span className="label">Next 1 min:</span>
@@ -549,6 +616,7 @@ const HomeScreen = () => {
                         </div>
                       )}
                     </div>
+
                     <div className="range-right">
                       <HealthRangeBar
                         value={tempVal}
@@ -565,19 +633,28 @@ const HomeScreen = () => {
                   {/* Ammonia */}
                   <div
                     className="card metric-card card--light"
-                    style={{ borderLeft: `6px solid ${statusColor(ammoniaStatus)}` }}
+                    style={{
+                      borderLeft: `6px solid ${statusColor(ammoniaStatus)}`,
+                    }}
                   >
                     <div className="metric-left">
                       <div className="metric-head">
                         <h4>Ammonia</h4>
                       </div>
+
                       <div className={`status-text ${statusClass(ammoniaStatus)}`}>
-                        {ammoniaStatus === "healthy" ? "Good" : ammoniaStatus === "high" ? "Bad" : "—"}
+                        {ammoniaStatus === "healthy"
+                          ? "Good"
+                          : ammoniaStatus === "high"
+                          ? "Bad"
+                          : "—"}
                       </div>
+
                       <p className={`metric-value ${statusClass(ammoniaStatus)}`}>
                         {ammoniaVal ?? "-"}
                         <span className="unit"> RAII</span>
                       </p>
+
                       {predAmmoniaNum != null && (
                         <div className="prediction">
                           <span className="label">Next 1 min:</span>
@@ -585,6 +662,7 @@ const HomeScreen = () => {
                         </div>
                       )}
                     </div>
+
                     <div className="range-right">
                       <HealthRangeBar
                         value={ammoniaVal}
@@ -598,7 +676,7 @@ const HomeScreen = () => {
                   </div>
                 </div>
 
-                {/* ── RIGHT: Water Change Logs card ── */}
+                {/* Water Change Logs */}
                 <aside className="wc-card">
                   <div className="wc-header">
                     <div className="wc-header-row">
@@ -634,20 +712,25 @@ const HomeScreen = () => {
                           <span className="wc-stat-n">{waterLogsView.length}</span>
                           <span className="wc-stat-l">Records</span>
                         </div>
+
                         <span className="wc-stat-sep" />
+
                         <div className="wc-stat">
                           <span className="wc-stat-n" style={{ color: "#16a34a" }}>
                             {doneCount}
                           </span>
                           <span className="wc-stat-l">Done</span>
                         </div>
+
                         <span className="wc-stat-sep" />
+
                         <div className="wc-stat">
                           <span className="wc-stat-n" style={{ color: "#f59e0b" }}>
                             {pendingCount}
                           </span>
                           <span className="wc-stat-l">Pending</span>
                         </div>
+
                         {lastLog && (
                           <>
                             <span className="wc-stat-sep" />
@@ -673,20 +756,26 @@ const HomeScreen = () => {
                       <div className="wc-error">
                         <span className="wc-error-icon">⚠</span>
                         <div>
-                          <div style={{ fontWeight: 800, marginBottom: 3 }}>Could not load logs</div>
+                          <div style={{ fontWeight: 800, marginBottom: 3 }}>
+                            Could not load logs
+                          </div>
                           <div className="wc-hint">{waterLogsError}</div>
                           <div className="wc-hint" style={{ marginTop: 3 }}>
-                            Table: <b>{WATER_CHANGE_TABLE}</b> · Filter: <b>{WATER_CHANGE_COMMAND}</b>
+                            Table: <b>{WATER_CHANGE_TABLE}</b> · Filter:{" "}
+                            <b>{WATER_CHANGE_COMMAND}</b>
                           </div>
                         </div>
                       </div>
                     )}
 
-                    {/* Skeleton ONLY for first load */}
                     {waterLogsInitialLoading && !waterLogsError && (
                       <div className="wc-skeletons">
                         {[0, 1, 2, 3, 4].map((i) => (
-                          <div key={i} className="wc-skel-row" style={{ animationDelay: `${i * 80}ms` }}>
+                          <div
+                            key={i}
+                            className="wc-skel-row"
+                            style={{ animationDelay: `${i * 80}ms` }}
+                          >
                             <div className="wc-skel-dot" />
                             <div className="wc-skel-lines">
                               <div className="wc-skel-line" style={{ width: "45%" }} />
@@ -698,111 +787,138 @@ const HomeScreen = () => {
                       </div>
                     )}
 
-                    {!waterLogsInitialLoading && !waterLogsError && waterLogsView.length === 0 && (
-                      <div className="wc-empty">
-                        <svg
-                          className="wc-empty-icon"
-                          width="32"
-                          height="32"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
-                        </svg>
-                        <div className="wc-empty-title">No logs yet</div>
-                        <div className="wc-empty-sub">
-                          Waiting for <b>{WATER_CHANGE_COMMAND}</b> rows.
-                        </div>
-                      </div>
-                    )}
-
-                    {!waterLogsInitialLoading && !waterLogsError && waterLogsView.length > 0 && (
-                      <div className="wc-list" role="list">
-                        {waterLogsView.map((row, idx) => (
-                          <div
-                            key={row.id}
-                            className={`wc-row ${row.done ? "wc-row--done" : "wc-row--pending"}`}
-                            role="listitem"
+                    {!waterLogsInitialLoading &&
+                      !waterLogsError &&
+                      waterLogsView.length === 0 && (
+                        <div className="wc-empty">
+                          <svg
+                            className="wc-empty-icon"
+                            width="32"
+                            height="32"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
                           >
-                            <div className="wc-tl">
-                              <span className={`wc-tl-dot ${row.done ? "wc-tl-dot--ok" : "wc-tl-dot--idle"}`} />
-                              {idx < waterLogsView.length - 1 && <span className="wc-tl-line" />}
-                            </div>
+                            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+                          </svg>
+                          <div className="wc-empty-title">No logs yet</div>
+                          <div className="wc-empty-sub">
+                            Waiting for <b>{WATER_CHANGE_COMMAND}</b> rows.
+                          </div>
+                        </div>
+                      )}
 
-                            <div className="wc-row-body">
-                              <div className="wc-row-top">
-                                <span className="wc-row-title">{row.title}</span>
+                    {!waterLogsInitialLoading &&
+                      !waterLogsError &&
+                      waterLogsView.length > 0 && (
+                        <div className="wc-list" role="list">
+                          {waterLogsView.map((row, idx) => (
+                            <div
+                              key={row.id}
+                              className={`wc-row ${
+                                row.done ? "wc-row--done" : "wc-row--pending"
+                              }`}
+                              role="listitem"
+                            >
+                              <div className="wc-tl">
+                                <span
+                                  className={`wc-tl-dot ${
+                                    row.done ? "wc-tl-dot--ok" : "wc-tl-dot--idle"
+                                  }`}
+                                />
+                                {idx < waterLogsView.length - 1 && (
+                                  <span className="wc-tl-line" />
+                                )}
+                              </div>
 
-                                <div className="wc-row-actions">
-                                  <span className={`wc-badge ${row.done ? "wc-badge--done" : "wc-badge--pending"}`}>
-                                    {row.done ? (
-                                      <>
-                                        <svg
-                                          width="9"
-                                          height="9"
-                                          viewBox="0 0 12 12"
-                                          fill="none"
-                                          stroke="currentColor"
-                                          strokeWidth="2.4"
-                                          strokeLinecap="round"
-                                          strokeLinejoin="round"
-                                        >
-                                          <polyline points="2,6 5,9 10,3" />
-                                        </svg>
-                                        Done
-                                      </>
-                                    ) : (
-                                      <>
-                                        <svg
-                                          width="9"
-                                          height="9"
-                                          viewBox="0 0 12 12"
-                                          fill="none"
-                                          stroke="currentColor"
-                                          strokeWidth="2.2"
-                                          strokeLinecap="round"
-                                          strokeLinejoin="round"
-                                        >
-                                          <circle cx="6" cy="6" r="3.5" />
-                                        </svg>
-                                        Pending
-                                      </>
-                                    )}
+                              <div className="wc-row-body">
+                                <div className="wc-row-top">
+                                  <span className="wc-row-title">{row.title}</span>
+
+                                  <div className="wc-row-actions">
+                                    <span
+                                      className={`wc-badge ${
+                                        row.done
+                                          ? "wc-badge--done"
+                                          : "wc-badge--pending"
+                                      }`}
+                                    >
+                                      {row.done ? (
+                                        <>
+                                          <svg
+                                            width="9"
+                                            height="9"
+                                            viewBox="0 0 12 12"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2.4"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                          >
+                                            <polyline points="2,6 5,9 10,3" />
+                                          </svg>
+                                          Done
+                                        </>
+                                      ) : (
+                                        <>
+                                          <svg
+                                            width="9"
+                                            height="9"
+                                            viewBox="0 0 12 12"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2.2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                          >
+                                            <circle cx="6" cy="6" r="3.5" />
+                                          </svg>
+                                          Pending
+                                        </>
+                                      )}
+                                    </span>
+
+                                    <button
+                                      className="wc-del"
+                                      type="button"
+                                      title="Delete log"
+                                      onClick={() =>
+                                        setConfirmDelete({
+                                          id: row.id,
+                                          title: row.title,
+                                        })
+                                      }
+                                      disabled={deletingId === row.id}
+                                    >
+                                      {deletingId === row.id ? "…" : "🗑"}
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {row.note && <div className="wc-row-note">{row.note}</div>}
+
+                                <div className="wc-row-meta">
+                                  <span className="wc-row-when">
+                                    {formatWhen(row.when)}
                                   </span>
-
-                                  {/* Delete button */}
-                                  <button
-                                    className="wc-del"
-                                    type="button"
-                                    title="Delete log"
-                                    onClick={() => setConfirmDelete({ id: row.id, title: row.title })}
-                                    disabled={deletingId === row.id}
-                                  >
-                                    {deletingId === row.id ? "…" : "🗑"}
-                                  </button>
+                                  <span className="wc-row-ago">
+                                    {formatAgo(row.when)}
+                                  </span>
                                 </div>
                               </div>
-
-                              {row.note && <div className="wc-row-note">{row.note}</div>}
-
-                              <div className="wc-row-meta">
-                                <span className="wc-row-when">{formatWhen(row.when)}</span>
-                                <span className="wc-row-ago">{formatAgo(row.when)}</span>
-                              </div>
                             </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                          ))}
+                        </div>
+                      )}
                   </div>
 
                   {!waterLogsError && waterLogsView.length > 0 && (
                     <div className="wc-footer">
-                      Showing {waterLogsView.length} most recent · <b>{WATER_CHANGE_TABLE}</b>
+                      Showing {waterLogsView.length} most recent ·{" "}
+                      <b>{WATER_CHANGE_TABLE}</b>
                     </div>
                   )}
                 </aside>
