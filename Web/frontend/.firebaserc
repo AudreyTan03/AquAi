@@ -1,5 +1,7 @@
 {
   "projects": {
-    "default": "pishda"
-  }
+    "default": "aquaponics-d8dcc"
+  },
+  "targets": {},
+  "etags": {}
 }

@@ -136,7 +136,7 @@ const HomeScreen = () => {
         entry?.level_percent ??
         entry?.waterLevelPercent
     );
-    if (pctValue != null) return { value: pctValue, unit: "%", pct: pctValue };
+    if (pctValue != null) return { value: pctValue, unit: "cm", pct: pctValue };
 
     const cm =
       num(
@@ -159,7 +159,7 @@ const HomeScreen = () => {
 
     const any = num(entry?.water_level ?? entry?.waterLevel);
     if (any != null) {
-      if (any >= 0 && any <= 100) return { value: any, unit: "%", pct: any };
+      if (any >= 0 && any <= 100) return { value: any, unit: "cm", pct: any };
       return {
         value: any,
         unit: "cm",
@@ -388,13 +388,13 @@ const HomeScreen = () => {
     WATER_LEVEL_TOL
   );
 
-  const waterLevelRange = {
-    min: 0,
-    max: waterLevelUnit === "%" ? 100 : TANK_DEPTH_CM || 40,
-    healthyMin: WATER_LEVEL_BASELINE - WATER_LEVEL_TOL,
-    healthyMax: WATER_LEVEL_BASELINE + WATER_LEVEL_TOL,
-    unit: waterLevelUnit === "%" ? " %" : " cm",
-  };
+const waterLevelRange = {
+  min: 0,
+  max: waterLevelUnit === "%" ? 100 : TANK_DEPTH_CM,
+  healthyMin: WATER_LEVEL_BASELINE - WATER_LEVEL_TOL,
+  healthyMax: WATER_LEVEL_BASELINE + WATER_LEVEL_TOL,
+  unit: waterLevelUnit === "%" ? " %" : " cm",
+};
 
   useEffect(() => {
     if (tilapiaDetectionSummary) {
